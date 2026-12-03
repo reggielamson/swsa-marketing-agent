@@ -6,7 +6,7 @@ A long-running agent that takes requests from approved staff over **WhatsApp**, 
 - **Website:** Claude edits the site (mostly HTML, plus small JS/PHP) in a GitHub repo. Changes are pushed to the `staging` branch, which Plesk deploys for review. After approval, the agent opens a PR from `staging` to `main`.
 - **Hosting:** one DigitalOcean droplet running Docker Compose.
 
-Status: **specs only, no code yet.** Build order is in [docs/13-roadmap.md](docs/13-roadmap.md).
+Status: **specs only, no code yet.** Build order is in [docs/13-roadmap.md](docs/13-roadmap.md). Current progress and next action: [PROGRESS.md](PROGRESS.md).
 
 ## Documentation
 
@@ -27,6 +27,8 @@ Status: **specs only, no code yet.** Build order is in [docs/13-roadmap.md](docs
 | [12-testing](docs/12-testing.md) | Test strategy |
 | [13-roadmap](docs/13-roadmap.md) | Milestones and acceptance criteria |
 | [14-costs](docs/14-costs.md) | Monthly cost estimate |
+| [15-m0-setup-checklist](docs/15-m0-setup-checklist.md) | Accounts and credentials to obtain |
+| [16-buffer-github-credentials](docs/16-buffer-github-credentials.md) | Step-by-step Buffer and GitHub tokens |
 
 ## Quickstart (once code exists)
 

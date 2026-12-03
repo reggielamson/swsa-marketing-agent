@@ -13,6 +13,7 @@ All settings load from environment variables via Pydantic settings. `.env.exampl
 | `ANTHROPIC_API_KEY` | yes | Claude API key |
 | `CLAUDE_MODEL` | no | Default `claude-sonnet-5-5` |
 | `BUFFER_API_KEY` | yes | Buffer API key |
+| `BUFFER_ORGANIZATION_ID` | yes | Buffer organization id (used for media uploads) |
 | `BUFFER_CHANNEL_INSTAGRAM` | yes | Buffer channel id |
 | `BUFFER_CHANNEL_FACEBOOK` | yes | Buffer channel id |
 | `BUFFER_CHANNEL_TIKTOK` | yes | Buffer channel id |

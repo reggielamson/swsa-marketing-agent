@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+**Start of every session:** read `PROGRESS.md` for current status and the next action, then continue from there. At the end of a session (or when the user says they are stopping), update `PROGRESS.md`: step statuses, credentials obtained (yes/no only, never values), decisions, blockers, and a session-log line. Never write secret values into the repo or chat; they go in the password manager and the gitignored `.env`.
+
 Conventions for working in this repo. Specs live in `docs/`; read the relevant doc before changing code, and update the doc in the same change if behavior changes.
 
 ## Stack

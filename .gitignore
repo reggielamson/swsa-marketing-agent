@@ -8,3 +8,4 @@ data/
 .ruff_cache/
 .idea/
 .DS_Store
+setup.md

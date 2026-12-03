@@ -17,6 +17,8 @@ Channel ids come from `BUFFER_CHANNEL_INSTAGRAM`, `BUFFER_CHANNEL_FACEBOOK`, `BU
 ## Media
 Buffer fetches media from a **public URL** and the URL must stay live until the post actually publishes. The droplet serves files at `PUBLIC_BASE_URL/media/<id>.<ext>`. Do not delete media until the post is confirmed published (and for scheduled posts, until after the schedule time). Retention: keep 30 days.
 
+> **Update from Buffer's docs (to confirm in the M1 spike):** the API appears to use an upload step. Media is uploaded to `https://uploads.buffer.com` (either a direct upload or `POST /uploads/url` with our public URL, plus `organizationId`), then polled until `status: ready`, and `createPost` references the returned asset **id** (`assets: [{ video: { id } }]`), not a URL. If so, Buffer copies the file once and the "URL must stay live until publish" constraint does not apply. Instagram needs `metadata: { instagram: { type: post|reel|story, shouldShareToFeed } }`; TikTok takes `metadata: { tiktok: { title, isAiGenerated } }`. Limits: image 10 MB, video 1 GB. The `assets:write` scope is needed. Update this doc and the example below after the spike.
+
 ## Illustrative request
 ```graphql
 mutation {
