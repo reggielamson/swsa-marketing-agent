@@ -1,0 +1,64 @@
+# 07 - Conversation Flows
+
+## State machine
+Each pending piece of work is a `pending_action` with these states (same names as the DB enum in 08):
+
+```
+DRAFTING -> AWAITING_APPROVAL -> EXECUTING -> DONE
+                |  \                  \-> FAILED
+                |   \-> DRAFTING (Edit)
+                \-> CANCELLED
+```
+
+- **DRAFTING:** the agent is composing or revising. No outward effects.
+- **AWAITING_APPROVAL:** preview sent with buttons. Waits for the user.
+- **EXECUTING:** the executor is running (idempotent; guarded by status transition in one DB transaction).
+- **DONE / CANCELLED / FAILED:** terminal.
+
+Only one open action per user per kind is allowed; a new request asks whether to replace the open one.
+
+## Buttons
+`Approve`, `Edit`, `Cancel`. Button ids: `approve:<action_id>`, `edit:<action_id>`, `cancel:<action_id>`. A typed "yes", "go", or "post it" is treated as Approve only when exactly one action is awaiting approval; otherwise the agent asks which one. Pressing a button on a stale action replies that it is no longer active.
+
+Approval of `site_pr` requires role `admin`.
+
+## Example: social post with video
+```
+Sam: new video for the spring camp, post it. "Registration opens Monday!"
+Bot: Here's the draft:
+     "Spring camp is almost here! Registration opens Monday. Save your spot. #SWSA"
+     Channels: Instagram (Reel), Facebook, TikTok
+     [Approve] [Edit] [Cancel]
+Sam: [Edit] make it shorter
+Bot: "Spring camp registration opens Monday! #SWSA"  [Approve] [Edit] [Cancel]
+Sam: [Approve]
+Bot: Posted to Instagram, Facebook, TikTok.
+```
+
+## Example: social post without video
+```
+Sam: post our holiday hours
+Bot: Do you have an image to attach? Instagram needs one.
+Sam: (sends image)
+Bot: Draft ... Channels: Instagram, Facebook   [Approve] [Edit] [Cancel]
+```
+
+## Example: website update
+```
+Sam: change the office phone number on the contact page to 555-0100
+Bot: Changes to contact.html (1 line):
+     - Phone: 555-0000
+     + Phone: 555-0100
+     Push to staging?  [Approve] [Edit] [Cancel]
+Sam: [Approve]
+Bot: Pushed to staging: https://staging.example.com/contact.html
+     Reply "publish" when you're happy and an admin can open the PR.
+Sam: publish
+Bot: Open PR staging -> main?  [Approve] [Edit] [Cancel]   (admin only)
+```
+
+## Intent handling
+The agent decides intent from the message: social post, website change, status question ("what's pending?"), or chat/help. Unclear requests get one clarifying question. Commands `status` and `cancel all` are handled before the model.
+
+## Timeouts
+Pending actions awaiting approval expire after 24 hours (matches the WhatsApp window) and move to CANCELLED.
