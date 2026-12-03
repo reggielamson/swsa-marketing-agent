@@ -6,7 +6,13 @@ Living status file. Update it at the end of every working session. **Never put s
 **M0 - Accounts and infrastructure** (steps: [docs/15-m0-setup-checklist.md](docs/15-m0-setup-checklist.md))
 
 ## Next action
-Start step 0 (password manager, shared email), then kick off the slow items: Meta business verification, Google Voice, DNS.
+M0 is essentially complete. Start **M1** (echo bot + Buffer draft spike):
+1. Answer the open tooling questions below (uv vs pip, local Python vs Docker-only).
+2. Claude builds the FastAPI echo bot, Dockerfile, docker-compose.yml, Caddyfile.
+3. Deploy to the droplet (agents.reggielamson.com), then set Meta's webhook to https://agents.reggielamson.com/webhook using WHATSAPP_VERIFY_TOKEN.
+4. Buffer spike: create draft posts for Instagram, Facebook and TikTok and confirm the upload flow (docs/05).
+
+Left over from M0 (none block M1): step 9 staff list + brand voice (needed before M2/M3), monthly Google Voice reminder, Meta business verification (waiting on Meta), add the GITHUB token expiry date in step 7 notes.
 
 ## How to resume
 Start a new Claude Code session in this repo and say: **"continue M0"**. Claude should read this file and `docs/15-m0-setup-checklist.md`, then pick up at "Next action".
@@ -52,10 +58,15 @@ Legend: `todo` / `in progress` / `waiting` (blocked on an outside party) / `done
 - Development on Meta's free test number; production number is Google Voice with Twilio/Telnyx as fallback.
 
 ## Open questions / blockers
-- (none yet)
+- Python tooling: `uv` (Claude's recommendation) or pip + requirements.txt?
+- Local Python 3.12 on the Mac, or develop in Docker only? (default if unanswered: uv + Docker)
+- Should `config/users.yaml` stay out of git (Claude's suggestion: commit only `users.example.yaml`; real file on the droplet)?
+- Meta business verification pending (blocks production number registration in M5 only).
+- Buffer upload flow (upload then asset id vs URL) is unconfirmed until the M1 spike.
 
 ## Session log
 | Date | What happened |
 |---|---|
 | 2026-12-03 | Specs written (docs 00-14) and committed. M0 checklist and this file created. |
 | 2026-12-03 | LastPass chosen. Meta business verification submitted; Meta app and test number created. Google Voice in progress. |
+| 2026-12-03 | Completed M0 steps 0-3, 6-8: WhatsApp credentials (token verified with scripts/test-whatsapp-send.sh), droplet hardened with Docker, DNS for agents.reggielamson.com, Anthropic key ($20 limit), Buffer ids (scripts/get-buffer-ids.sh), GitHub staging + token, Plesk staging confirmed. Google Voice number obtained and confirmed not on WhatsApp. Committed as 6398005. Stopped before starting M1. |
