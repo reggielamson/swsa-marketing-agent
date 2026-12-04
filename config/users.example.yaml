@@ -1,0 +1,5 @@
+# Copy to users.yaml (gitignored) on the server. Used from M2 onward.
+users:
+  - phone: "15555550100"   # WhatsApp wa_id, digits only
+    name: "Sam"
+    role: admin
