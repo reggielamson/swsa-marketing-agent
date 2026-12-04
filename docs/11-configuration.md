@@ -29,6 +29,7 @@ All settings load from environment variables via Pydantic settings. `.env.exampl
 | `USERS_FILE` | no | Default `config/users.yaml` |
 | `BRAND_VOICE_FILE` | no | Default `config/brand-voice.md` |
 | `LOG_LEVEL` | no | Default `INFO` |
+| `ECHO_ALLOWED_PHONES` | M1 only | Comma-separated wa_ids the M1 echo bot replies to; empty = nobody. Removed in M2 when `users.yaml` is wired in |
 
 ## `config/users.yaml`
 ```yaml

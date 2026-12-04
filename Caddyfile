@@ -1,0 +1,12 @@
+agents.reggielamson.com {
+	handle /webhook* {
+		reverse_proxy app:8000
+	}
+	handle /healthz {
+		reverse_proxy app:8000
+	}
+	handle_path /media/* {
+		root * /data/media
+		file_server
+	}
+}
