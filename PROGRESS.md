@@ -6,8 +6,8 @@ Living status file. Update it at the end of every working session. **Never put s
 **M0 - Accounts and infrastructure** (steps: [docs/15-m0-setup-checklist.md](docs/15-m0-setup-checklist.md))
 
 ## Next action
-**M1 in progress.** Echo bot, Dockerfile, docker-compose.yml, Caddyfile are written and unit-tested locally (5 tests pass); NOT yet deployed. Tooling defaults used: uv in Docker, local .venv with pip.
-1. Set `ECHO_ALLOWED_PHONES` (your WhatsApp number, digits only) in the droplet `.env`, copy the repo there, `docker compose up -d --build`.
+**M1 in progress. Deployed: https://agents.reggielamson.com/healthz works (HTTPS cert issued; DNS A record had a wrong IP, fixed).** Echo bot, Dockerfile, docker-compose.yml, Caddyfile are written and unit-tested locally (5 tests pass); Tooling defaults used: uv in Docker, local .venv with pip.
+1. (done) App deployed on the droplet.
 2. Deploy to the droplet (agents.reggielamson.com), then set Meta's webhook to https://agents.reggielamson.com/webhook using WHATSAPP_VERIFY_TOKEN.
 3. Buffer spike (not started; needs the live Buffer API docs for the schema): create draft posts for Instagram, Facebook and TikTok and confirm the upload flow (docs/05).
 
@@ -68,5 +68,6 @@ Legend: `todo` / `in progress` / `waiting` (blocked on an outside party) / `done
 |---|---|
 | 2026-12-03 | Specs written (docs 00-14) and committed. M0 checklist and this file created. |
 | 2026-12-03 | LastPass chosen. Meta business verification submitted; Meta app and test number created. Google Voice in progress. |
+| 2026-12-04 | Deployed echo bot to droplet; fixed A record typo (was 157.245.0.16, should be .169); healthz OK over HTTPS. Meta webhook + echo test pending. |
 | 2026-12-04 | M1 echo bot built (app/, tests/, Docker, Caddy) with defaults uv + Docker; tests pass. Pinned opentelemetry-api<1.46 because fastapi 0.165 is incompatible with 1.46. Not deployed; Buffer spike not started. |
 | 2026-12-03 | Completed M0 steps 0-3, 6-8: WhatsApp credentials (token verified with scripts/test-whatsapp-send.sh), droplet hardened with Docker, DNS for agents.reggielamson.com, Anthropic key ($20 limit), Buffer ids (scripts/get-buffer-ids.sh), GitHub staging + token, Plesk staging confirmed. Google Voice number obtained and confirmed not on WhatsApp. Committed as 6398005. Stopped before starting M1. |
