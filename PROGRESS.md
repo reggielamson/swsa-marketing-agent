@@ -1,36 +1,28 @@
 # Progress
-
 Living status file. Update it at the end of every working session. **Never put secret values here**, only whether they exist.
-
 ## Current milestone
-**M0 - Accounts and infrastructure** (steps: [docs/15-m0-setup-checklist.md](docs/15-m0-setup-checklist.md))
-
+**M1 - Spikes** (echo bot done; Buffer spike remaining). M0 checklist: [docs/15-m0-setup-checklist.md](docs/15-m0-setup-checklist.md)
 ## Next action
 **M1: echo half DONE, Buffer spike remaining.** Echo bot, Dockerfile, docker-compose.yml, Caddyfile are written and unit-tested locally (5 tests pass); Tooling defaults used: uv in Docker, local .venv with pip.
 1. (done) App deployed; Meta webhook set; production (Google Voice) number registered with Meta; echo works end to end from the Google Voice number.
 2. Buffer spike (not started; needs the live Buffer API docs for the schema): create draft posts for Instagram, Facebook and TikTok and confirm the upload flow (docs/05).
-
-Left over from M0 (none block M1): step 9 staff list + brand voice (needed before M2/M3), monthly Google Voice reminder, Meta business verification (waiting on Meta), add the GITHUB token expiry date in step 7 notes.
-
+Left over from M0 (none block M1; Google Voice reminder and GitHub token expiry date still open): step 9 staff list + brand voice (needed before M2/M3), monthly Google Voice reminder, Meta business verification (waiting on Meta), add the GITHUB token expiry date in step 7 notes.
 ## How to resume
-Start a new Claude Code session in this repo and say: **"continue M0"**. Claude should read this file and `docs/15-m0-setup-checklist.md`, then pick up at "Next action".
-
+Start a new Claude Code session in this repo and say: **"continue M1"**. Claude should read this file and `docs/13-roadmap.md`, then pick up at "Next action".
 ## Status by step
 Legend: `todo` / `in progress` / `waiting` (blocked on an outside party) / `done`
-
 | Step | Item | Status | Notes |
 |---|---|--------|---|
 | 0 | Password manager, shared email, admins chosen | done   | Using LastPass (folder: "SWSA Marketing Agent") |
 | 1 | Anthropic API key + spend limit | done   | Spend limit set to $20/month |
 | 2 | Domain, agent hostname, staging URL | in progress   | Domain owned. Agent hostname: agents.reggielamson.com (DNS done). Staging URL: https://staging.swsa.org |
 | 3 | DigitalOcean droplet + DNS record | done   | Droplet up (Ubuntu 24.04). IP: 157.245.0.169. Non-root user: reggielamson, Docker working. Verified: ufw active (22/80/443), root + password SSH login disabled. DNS: agents.reggielamson.com -> 157.245.0.169 resolves. Done. |
-| 4 | Meta app, test number, system-user token | in progress   | All four WhatsApp credentials obtained. "Try It Out" done. Permanent token verified with scripts/test-whatsapp-send.sh (hello_world delivered). Waiting on business verification (Meta). Webhook setup deferred to M1. Optional: add more recipient phones |
-| 5 | Google Voice number | done   | Number obtained (stored in LastPass, not in this repo). Checked via wa.me: not on WhatsApp. Still to do: set a monthly "use the number" reminder. Registration with Meta happens in M5 |
+| 4 | Meta app, test number, system-user token | in progress   | All four WhatsApp credentials obtained. "Try It Out" done. Permanent token verified with scripts/test-whatsapp-send.sh (hello_world delivered). Webhook set and working. Production number registered (Google Voice); app published so real inbound messages arrive. Business verification still pending (Meta). Optional: add more recipient phones |
+| 5 | Google Voice number | done   | Number obtained (stored in LastPass, not in this repo). Checked via wa.me: not on WhatsApp. Still to do: set a monthly "use the number" reminder. Registered with Meta on 2026-12-04 and working for echo |
 | 6 | Buffer channels + API key + channel ids | done   | Obtained via scripts/get-buffer-ids.sh |
 | 7 | GitHub staging branch, protection, token | done   | Token expiry: (add date here) |
 | 8 | Plesk staging deploy from `staging` | done   | Confirmed manually: push to `staging` deploys to https://staging.swsa.org |
 | 9 | Staff list + brand voice drafts | todo   | |
-
 ## Credentials obtained (yes/no only)
 | Env var | Have it? |
 |---|----------|
@@ -48,26 +40,22 @@ Legend: `todo` / `in progress` / `waiting` (blocked on an outside party) / `done
 | `BUFFER_CHANNEL_TIKTOK` | yes      |
 | `GITHUB_REPO` | yes      |
 | `GITHUB_TOKEN` | yes      |
-
 ## Decisions made
 - Python + FastAPI; official WhatsApp Cloud API; Buffer GraphQL API for posting.
 - Always confirm in WhatsApp before posting or pushing.
 - Website: HTML/JS/PHP in GitHub; agent pushes to `staging`, then PR to `main`; Plesk handles deploys.
 - Development on Meta's free test number; production number is Google Voice with Twilio/Telnyx as fallback.
-
 ## Open questions / blockers
-- Python tooling: `uv` (Claude's recommendation) or pip + requirements.txt?
-- Local Python 3.12 on the Mac, or develop in Docker only? (default if unanswered: uv + Docker)
+- Python tooling: defaulted to uv in Docker + local .venv with pip (confirm or change).
 - Should `config/users.yaml` stay out of git (Claude's suggestion: commit only `users.example.yaml`; real file on the droplet)?
-- Meta business verification pending (blocks production number registration in M5 only).
+- Meta business verification pending (may limit messaging volume to new contacts).
 - Buffer upload flow (upload then asset id vs URL) is unconfirmed until the M1 spike.
-
 ## Session log
 | Date | What happened |
 |---|---|
 | 2026-12-03 | Specs written (docs 00-14) and committed. M0 checklist and this file created. |
 | 2026-12-03 | LastPass chosen. Meta business verification submitted; Meta app and test number created. Google Voice in progress. |
-| 2026-12-04 | Registered Google Voice number with Meta, switched WHATSAPP_PHONE_NUMBER_ID, echo confirmed end to end. Added scripts/subscribe-waba.sh. App must be published for real inbound webhooks. |
-| 2026-12-04 | Deployed echo bot to droplet; fixed A record typo (was 157.245.0.16, should be .169); healthz OK over HTTPS. Meta webhook + echo test pending. |
-| 2026-12-04 | M1 echo bot built (app/, tests/, Docker, Caddy) with defaults uv + Docker; tests pass. Pinned opentelemetry-api<1.46 because fastapi 0.165 is incompatible with 1.46. Not deployed; Buffer spike not started. |
 | 2026-12-03 | Completed M0 steps 0-3, 6-8: WhatsApp credentials (token verified with scripts/test-whatsapp-send.sh), droplet hardened with Docker, DNS for agents.reggielamson.com, Anthropic key ($20 limit), Buffer ids (scripts/get-buffer-ids.sh), GitHub staging + token, Plesk staging confirmed. Google Voice number obtained and confirmed not on WhatsApp. Committed as 6398005. Stopped before starting M1. |
+| 2026-12-04 | M1 echo bot built (app/, tests/, Docker, Caddy) with defaults uv + Docker; tests pass. Pinned opentelemetry-api<1.46 because fastapi 0.165 is incompatible with 1.46. Not deployed; Buffer spike not started. |
+| 2026-12-04 | Deployed echo bot to droplet; fixed A record typo (was 157.245.0.16, should be .169); healthz OK over HTTPS. Meta webhook + echo test pending. |
+| 2026-12-04 | Registered Google Voice number with Meta, switched WHATSAPP_PHONE_NUMBER_ID, echo confirmed end to end. Added scripts/subscribe-waba.sh. App must be published for real inbound webhooks. |
