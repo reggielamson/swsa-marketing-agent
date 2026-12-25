@@ -28,8 +28,10 @@ All settings load from environment variables via Pydantic settings. `.env.exampl
 | `DATABASE_PATH` | no | Default `/data/agent.db` |
 | `USERS_FILE` | no | Default `config/users.yaml` |
 | `BRAND_VOICE_FILE` | no | Default `config/brand-voice.md` |
+| `MEDIA_RETENTION_DAYS` | no | Default `30`. Inbound media files and rows are deleted after this |
+| `MEDIA_MAX_BYTES` | no | Default `67108864` (64 MB). Larger inbound files are refused |
+| `MESSAGE_RETENTION_DAYS` | no | Default `90`. Older message bodies are blanked (rows are kept for dedupe) |
 | `LOG_LEVEL` | no | Default `INFO` |
-| `ECHO_ALLOWED_PHONES` | M1 only | Comma-separated wa_ids the M1 echo bot replies to; empty = nobody. Removed in M2 when `users.yaml` is wired in |
 
 ## `config/users.yaml`
 ```yaml
@@ -41,7 +43,7 @@ users:
     name: "Alex"
     role: editor
 ```
-Loaded at startup; restart to apply changes.
+Loaded at startup; restart to apply changes. The app refuses to start if the file is missing or invalid (empty list, bad phone, unknown role, duplicate phone), so a mistake is noticed immediately rather than silently ignoring everyone. `phone` is digits only with the country code and no `+`. The real file is gitignored and lives on the droplet in `config/`.
 
 ## `config/brand-voice.md`
 Free-form markdown given to the model: tone, vocabulary, standard hashtags, emoji policy, things never to say, example posts. Cached in the prompt.

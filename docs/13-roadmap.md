@@ -12,17 +12,17 @@
 **Done when:** every credential in `.env.example` has a value.
 
 ## M1 - Spikes
-- [ ] Echo bot: message the test number, get a reply via a signed webhook over HTTPS
-- [ ] Buffer drafts to IG, FB, TikTok using a media URL served from the droplet
-- [ ] Update docs 02 and 05 with real field names and limits
+- [x] Echo bot: message the test number, get a reply via a signed webhook over HTTPS
+- [x] Buffer drafts to IG, FB, TikTok using a media URL served from the droplet
+- [x] Update docs 02 and 05 with real field names and limits
 
 **Done when:** an echo works and draft posts appear in Buffer for all three channels.
 
 ## M2 - Gateway
-- [ ] Webhook with signature check, dedupe, allowlist
-- [ ] SQLite schema, migrations
-- [ ] Media download and public serving
-- [ ] Outbound text, buttons, and media messages
+- [x] Webhook with signature check, dedupe, allowlist
+- [x] SQLite schema, migrations
+- [x] Media download and public serving
+- [x] Outbound text, buttons, and media messages
 
 **Done when:** an allowlisted user's text and video are stored, strangers are ignored, and tests in 12 pass.
 

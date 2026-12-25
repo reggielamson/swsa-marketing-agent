@@ -11,14 +11,15 @@ class Settings(BaseSettings):
     whatsapp_app_secret: str
     whatsapp_verify_token: str
     whatsapp_graph_version: str = "v21.0"
-    # M1 only: comma-separated wa_ids the echo bot may reply to. Empty = reply to nobody.
-    # Replaced by config/users.yaml in M2.
-    echo_allowed_phones: str = ""
-    log_level: str = "INFO"
 
-    @property
-    def echo_allowed(self) -> set[str]:
-        return {p.strip() for p in self.echo_allowed_phones.split(",") if p.strip()}
+    public_base_url: str = ""
+    media_dir: str = "/data/media"
+    database_path: str = "/data/agent.db"
+    users_file: str = "config/users.yaml"
+    media_retention_days: int = 30
+    media_max_bytes: int = 64 * 1024 * 1024
+    message_retention_days: int = 90
+    log_level: str = "INFO"
 
 
 @lru_cache

@@ -75,6 +75,8 @@ CREATE TABLE audit_log (
 ## Rules
 - Inbound dedupe: insert into `messages` with `wa_message_id`; a unique-constraint failure means skip.
 - Status changes happen in a transaction with `UPDATE ... WHERE id=? AND status=?` so double-taps cannot run an action twice.
-- `audit_log` is append-only.
-- Daily cleanup removes media past `delete_after` and old message bodies (default keep 90 days).
+- `audit_log` is append-only, enforced by SQLite triggers that abort UPDATE and DELETE. Never put secrets or message bodies in `detail`.
+- Schema changes are migrations: append a script to `MIGRATIONS` in `app/db.py`; `PRAGMA user_version` tracks the applied count. `app.main` applies them at startup.
+- `users` is a mirror of `config/users.yaml` (the source of truth), upserted when an allowlisted user messages, so foreign keys work. Strangers never get a row.
+- Daily cleanup (a background task started with the app, plus at startup) deletes media files and rows past `delete_after` and blanks message bodies older than `MESSAGE_RETENTION_DAYS` (90). Message rows are kept, not deleted, so dedupe keeps working.
 - Backups: see 09.

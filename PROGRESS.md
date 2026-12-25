@@ -1,12 +1,13 @@
 # Progress
 Living status file. Update it at the end of every working session. **Never put secret values here**, only whether they exist.
 ## Current milestone
-**M1 - Spikes** (echo bot done; Buffer spike done; M1 ready to close, see Next action). M0 checklist: [docs/15-m0-setup-checklist.md](docs/15-m0-setup-checklist.md)
+**M2 - Gateway**: code and tests done (43 pass), pushed, NOT yet deployed. M1 done. M0 checklist: [docs/15-m0-setup-checklist.md](docs/15-m0-setup-checklist.md)
 ## Next action
-**M1 spikes are done.** Echo bot works end to end; Buffer spike confirmed (2026-12-25): upload to `uploads.buffer.com`, attach by asset id, drafts for IG (Reel), FB (Reel) and TikTok all created. Details in [docs/05](docs/05-social-posting-buffer.md).
-1. **You:** delete the 3 test drafts in Buffer (captions start "TEST DRAFT from the SWSA agent spike").
-2. Optional leftovers from the spike: image upload, text-only Facebook draft, and a real publish/schedule test (these publish, so only with your say-so).
-3. Move on to M2 (see `docs/13-roadmap.md`). Step 9 (staff list + brand voice) is needed before M2/M3.
+**M2 gateway is built, tested and pushed, but not deployed.** Webhook (signature, background processing, dedupe), `config/users.yaml` allowlist, SQLite schema + migrations + audit log + retention cleanup, media download/validation/storage, and outbound text/buttons/media are in `app/`. The handler is still an echo/ack stub; M3 replaces it with the agent.
+1. **Before deploying:** `config/users.yaml` must exist on the droplet. Starting allowlist is just Reggie (admin); add staff later (name, WhatsApp number digits-only with country code, role admin/editor). **The app now refuses to start without it** and `ECHO_ALLOWED_PHONES` is gone, so deploying without the file takes the bot down. Template: `config/users.example.yaml`. This is the same data as M0 step 9 (staff list).
+2. Deploy to the droplet (`git pull`, `docker compose up -d --build`), then send a text and a short video from an allowlisted phone and confirm: ack reply, DB rows, file served at `PUBLIC_BASE_URL/media/<id>.mp4`; and that a non-listed number gets no reply.
+3. Not verified: the Docker image build (daemon was not running locally; only adds pyyaml), reply-button payloads against the live API (first live use in M3), Meta's exact image/video size limits (secondary sources say 5 MB / 16 MB).
+4. Then M3 (agent + social flow). Needs `config/brand-voice.md` (M0 step 9).
 Left over from M0 (none block): Google Voice monthly reminder, Meta business verification (waiting on Meta), GITHUB token expiry date in step 7 notes.
 ## How to resume
 Start a new Claude Code session in this repo and say: **"continue M1"**. Claude should read this file and `docs/13-roadmap.md`, then pick up at "Next action".
@@ -23,7 +24,7 @@ Legend: `todo` / `in progress` / `waiting` (blocked on an outside party) / `done
 | 6 | Buffer channels + API key + channel ids | done   | Obtained via scripts/get-buffer-ids.sh |
 | 7 | GitHub staging branch, protection, token | done   | Token expiry: (add date here) |
 | 8 | Plesk staging deploy from `staging` | done   | Confirmed manually: push to `staging` deploys to https://staging.swsa.org |
-| 9 | Staff list + brand voice drafts | todo   | |
+| 9 | Staff list + brand voice drafts | todo   | Staff list now blocks deploying M2 (users.yaml); brand voice blocks M3 |
 ## Credentials obtained (yes/no only)
 | Env var | Have it? |
 |---|----------|
@@ -42,6 +43,8 @@ Legend: `todo` / `in progress` / `waiting` (blocked on an outside party) / `done
 | `GITHUB_REPO` | yes      |
 | `GITHUB_TOKEN` | yes      |
 ## Decisions made
+- `config/users.yaml` stays out of git (gitignored); only `users.example.yaml` is committed; real file lives on the droplet and the app fails fast if it is missing or invalid.
+- Message rows are never deleted by retention (bodies are blanked) so inbound dedupe keeps working; `audit_log` is append-only via SQLite triggers.
 - Buffer media: upload bytes to Buffer, attach by asset id (no public URL needed at publish time). One upload, one `createPost` per channel.
 - Python + FastAPI; official WhatsApp Cloud API; Buffer GraphQL API for posting.
 - Always confirm in WhatsApp before posting or pushing.
@@ -49,7 +52,6 @@ Legend: `todo` / `in progress` / `waiting` (blocked on an outside party) / `done
 - Development on Meta's free test number; production number is Google Voice with Twilio/Telnyx as fallback.
 ## Open questions / blockers
 - Python tooling: defaulted to uv in Docker + local .venv with pip (confirm or change).
-- Should `config/users.yaml` stay out of git (Claude's suggestion: commit only `users.example.yaml`; real file on the droplet)?
 - Meta business verification pending (may limit messaging volume to new contacts).
 ## Session log
 | Date | What happened |
@@ -61,3 +63,4 @@ Legend: `todo` / `in progress` / `waiting` (blocked on an outside party) / `done
 | 2026-12-04 | Deployed echo bot to droplet; fixed A record typo (was 157.245.0.16, should be .169); healthz OK over HTTPS. Meta webhook + echo test pending. |
 | 2026-12-04 | Registered Google Voice number with Meta, switched WHATSAPP_PHONE_NUMBER_ID, echo confirmed end to end. Added scripts/subscribe-waba.sh. App must be published for real inbound webhooks. |
 | 2026-12-25 | Buffer spike done: generated cartoon test clip, uploaded to Buffer (key has assets:write), created draft Reels for IG/FB and a draft for TikTok, read back metadata. Added scripts/buffer_spike.py, updated docs/05. Test drafts still in Buffer, to be deleted by user. Not committed yet. |
+| 2026-12-25 | M2 built locally: users.yaml allowlist, SQLite + migrations + audit, media storage/validation, WhatsAppClient (text split, buttons, media), gateway pipeline with stub handler, docs 02/08/11/13 updated, 43 tests (mutation-checked allowlist, signature, dedupe, sniff). Committed and pushed; not deployed. |
