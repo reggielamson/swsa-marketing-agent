@@ -1,12 +1,13 @@
 # Progress
 Living status file. Update it at the end of every working session. **Never put secret values here**, only whether they exist.
 ## Current milestone
-**M1 - Spikes** (echo bot done; Buffer spike remaining). M0 checklist: [docs/15-m0-setup-checklist.md](docs/15-m0-setup-checklist.md)
+**M1 - Spikes** (echo bot done; Buffer spike done; M1 ready to close, see Next action). M0 checklist: [docs/15-m0-setup-checklist.md](docs/15-m0-setup-checklist.md)
 ## Next action
-**M1: echo half DONE, Buffer spike remaining.** Echo bot, Dockerfile, docker-compose.yml, Caddyfile are written and unit-tested locally (5 tests pass); Tooling defaults used: uv in Docker, local .venv with pip.
-1. (done) App deployed; Meta webhook set; production (Google Voice) number registered with Meta; echo works end to end from the Google Voice number.
-2. Buffer spike (not started; needs the live Buffer API docs for the schema): create draft posts for Instagram, Facebook and TikTok and confirm the upload flow (docs/05).
-Left over from M0 (none block M1; Google Voice reminder and GitHub token expiry date still open): step 9 staff list + brand voice (needed before M2/M3), monthly Google Voice reminder, Meta business verification (waiting on Meta), add the GITHUB token expiry date in step 7 notes.
+**M1 spikes are done.** Echo bot works end to end; Buffer spike confirmed (2026-12-25): upload to `uploads.buffer.com`, attach by asset id, drafts for IG (Reel), FB (Reel) and TikTok all created. Details in [docs/05](docs/05-social-posting-buffer.md).
+1. **You:** delete the 3 test drafts in Buffer (captions start "TEST DRAFT from the SWSA agent spike").
+2. Optional leftovers from the spike: image upload, text-only Facebook draft, and a real publish/schedule test (these publish, so only with your say-so).
+3. Move on to M2 (see `docs/13-roadmap.md`). Step 9 (staff list + brand voice) is needed before M2/M3.
+Left over from M0 (none block): Google Voice monthly reminder, Meta business verification (waiting on Meta), GITHUB token expiry date in step 7 notes.
 ## How to resume
 Start a new Claude Code session in this repo and say: **"continue M1"**. Claude should read this file and `docs/13-roadmap.md`, then pick up at "Next action".
 ## Status by step
@@ -41,6 +42,7 @@ Legend: `todo` / `in progress` / `waiting` (blocked on an outside party) / `done
 | `GITHUB_REPO` | yes      |
 | `GITHUB_TOKEN` | yes      |
 ## Decisions made
+- Buffer media: upload bytes to Buffer, attach by asset id (no public URL needed at publish time). One upload, one `createPost` per channel.
 - Python + FastAPI; official WhatsApp Cloud API; Buffer GraphQL API for posting.
 - Always confirm in WhatsApp before posting or pushing.
 - Website: HTML/JS/PHP in GitHub; agent pushes to `staging`, then PR to `main`; Plesk handles deploys.
@@ -49,7 +51,6 @@ Legend: `todo` / `in progress` / `waiting` (blocked on an outside party) / `done
 - Python tooling: defaulted to uv in Docker + local .venv with pip (confirm or change).
 - Should `config/users.yaml` stay out of git (Claude's suggestion: commit only `users.example.yaml`; real file on the droplet)?
 - Meta business verification pending (may limit messaging volume to new contacts).
-- Buffer upload flow (upload then asset id vs URL) is unconfirmed until the M1 spike.
 ## Session log
 | Date | What happened |
 |---|---|
@@ -59,3 +60,4 @@ Legend: `todo` / `in progress` / `waiting` (blocked on an outside party) / `done
 | 2026-12-04 | M1 echo bot built (app/, tests/, Docker, Caddy) with defaults uv + Docker; tests pass. Pinned opentelemetry-api<1.46 because fastapi 0.165 is incompatible with 1.46. Not deployed; Buffer spike not started. |
 | 2026-12-04 | Deployed echo bot to droplet; fixed A record typo (was 157.245.0.16, should be .169); healthz OK over HTTPS. Meta webhook + echo test pending. |
 | 2026-12-04 | Registered Google Voice number with Meta, switched WHATSAPP_PHONE_NUMBER_ID, echo confirmed end to end. Added scripts/subscribe-waba.sh. App must be published for real inbound webhooks. |
+| 2026-12-25 | Buffer spike done: generated cartoon test clip, uploaded to Buffer (key has assets:write), created draft Reels for IG/FB and a draft for TikTok, read back metadata. Added scripts/buffer_spike.py, updated docs/05. Test drafts still in Buffer, to be deleted by user. Not committed yet. |
