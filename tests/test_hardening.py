@@ -270,6 +270,10 @@ def test_healthz_ok_with_a_database(client, conn):
     assert r.status_code == 200 and r.json() == {"ok": True}
 
 
+def test_healthz_answers_head_for_uptime_monitors(client, conn):
+    assert client.head("/healthz").status_code == 200
+
+
 def test_healthz_503_when_the_database_is_broken(client, settings):
     with sqlite3.connect(settings.database_path) as c:
         c.execute("PRAGMA foreign_keys=OFF")

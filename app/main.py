@@ -85,7 +85,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="SWSA marketing agent", lifespan=lifespan)
 
 
-@app.get("/healthz")
+@app.api_route("/healthz", methods=["GET", "HEAD"])  # uptime monitors often use HEAD
 def healthz(settings: Settings = Depends(get_settings)) -> Response:
     """Liveness plus a database check, for the container healthcheck and the uptime monitor."""
     try:
