@@ -322,3 +322,28 @@ def site_env(site_settings, wa, users, conn, buffer):
     yield env
     main.app.dependency_overrides.clear()
     assert not llm.exhausted, "the agent called the model more times than the test scripted"
+
+
+class FakeGitHub:
+    """Stands in for GitHubClient: records PR calls; can report an existing PR or fail."""
+
+    def __init__(self):
+        self.opened: list[dict] = []
+        self.existing: dict | None = None
+        self.fail = False
+
+    async def find_open_pr(self, head, base):
+        return self.existing
+
+    async def open_pr(self, head, base, title, body):
+        from app.github import GitHubError
+
+        if self.fail:
+            raise GitHubError("GitHub rejected the pull request")
+        self.opened.append({"head": head, "base": base, "title": title, "body": body})
+        return {"html_url": "https://github.com/owner/site/pull/7", "number": 7}
+
+
+@pytest.fixture
+def github():
+    return FakeGitHub()
