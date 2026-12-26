@@ -19,4 +19,6 @@ jobs:
       - run: ruff format --check .
       - run: pytest -q
       - name: Dependency vulnerabilities
-        run: pip-audit -r requirements.txt
+        # Ignored: Pillow ImageMath INT32_MIN divide/modulo crash (GHSA-rr9w-vmjp-9cg9). No fixed
+        # release exists yet and we never call ImageMath. Remove once Pillow ships a fix.
+        run: pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
