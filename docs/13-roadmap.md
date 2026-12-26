@@ -43,8 +43,8 @@
 **Done when:** a text change requested by chat appears on the Plesk staging site, and an admin-approved PR opens against `main`.
 
 ## M5 - Hardening and go-live
-- [ ] Retries, rate/cost caps, error messages
-- [ ] Backups, log rotation, uptime monitor
+- [x] Retries (WhatsApp and Buffer), message/cost caps, user-facing limit messages
+- [x] Backup/restore scripts, log rotation, container healthcheck, CI (tests + pip-audit) - built; cron, restore test and external uptime monitor still to do on the droplet
 - [ ] Register the production number (Google Voice, fallback Twilio/Telnyx) and cut over
 - [ ] Staff onboarding and a short how-to message
 

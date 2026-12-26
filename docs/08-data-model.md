@@ -80,3 +80,6 @@ CREATE TABLE audit_log (
 - `users` is a mirror of `config/users.yaml` (the source of truth), upserted when an allowlisted user messages, so foreign keys work. Strangers never get a row.
 - Daily cleanup (a background task started with the app, plus at startup) deletes media files and rows past `delete_after` and blanks message bodies older than `MESSAGE_RETENTION_DAYS` (90). Message rows are kept, not deleted, so dedupe keeps working.
 - Backups: see 09.
+
+## usage (schema v2)
+One row per Claude API response: `at`, `user_phone`, `model`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens`, `cost_usd` (an estimate from the `PRICE_*` settings). Read by `app/limits.py` for the daily and monthly caps.

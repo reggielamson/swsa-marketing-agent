@@ -10,7 +10,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from app import actions, channels, db, media
+from app import actions, channels, db, limits, media
 from app.config import Settings
 from app.users import User
 
@@ -236,6 +236,9 @@ class Agent:
         for _ in range(s.claude_max_iterations):
             resp = await self.llm.create(system=system, tools=TOOLS, messages=messages)
             self._log_usage(resp)
+            limits.record_usage(
+                ctx.conn, s, ctx.user.phone, getattr(resp, "model", s.claude_model), resp.usage
+            )
             reason = resp.stop_reason
             if reason == "refusal":
                 db.audit(ctx.conn, ctx.user.phone, "model_refusal")

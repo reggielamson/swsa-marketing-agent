@@ -43,6 +43,18 @@ class Settings(BaseSettings):
 
     approval_ttl_hours: int = 24
 
+    # Cost and abuse caps (docs/10, 14). The Anthropic console spend limit stays the hard backstop.
+    daily_message_cap: int = 100  # model-bound messages per user per rolling 24 h
+    daily_cost_cap_usd: float = 2.0  # estimated, all users, rolling 24 h
+    monthly_cost_cap_usd: float = 15.0  # estimated, all users, calendar month (UTC)
+    # Estimated prices in USD per million tokens, used only for the caps above.
+    price_input_per_mtok: float = 2.0
+    price_output_per_mtok: float = 10.0
+    price_cache_read_per_mtok: float = 0.10
+    price_cache_write_per_mtok: float = 2.50
+    backup_dir: str = "/data/backups"
+    backup_keep_days: int = 14
+
     @property
     def buffer_channels(self) -> dict[str, str]:
         return {

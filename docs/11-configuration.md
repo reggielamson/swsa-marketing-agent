@@ -24,6 +24,10 @@ All settings load from environment variables via Pydantic settings. `.env.exampl
 | `BUFFER_CHANNEL_TIKTOK` | yes | Buffer channel id |
 | `BUFFER_SAVE_TO_DRAFT` | no | Default **`true`**. While true, tapping Approve saves Buffer **drafts** and nothing is published. Set `false` only when you are ready for real posting |
 | `APPROVAL_TTL_HOURS` | no | Default `24`. Open drafts older than this are cancelled; a late Approve tap is refused |
+| `DAILY_MESSAGE_CAP` | no | Default `100`. Model-bound messages per user in a rolling 24 h; over it, the user gets a polite refusal and no model call is made. Buttons, `status` and `cancel all` are not counted against it |
+| `DAILY_COST_CAP_USD` | no | Default `2.0`. Estimated Claude spend (all users, rolling 24 h) at which model calls stop |
+| `MONTHLY_COST_CAP_USD` | no | Default `15.0`. Same, per calendar month (UTC). Estimates use `PRICE_INPUT_PER_MTOK`, `PRICE_OUTPUT_PER_MTOK`, `PRICE_CACHE_READ_PER_MTOK`, `PRICE_CACHE_WRITE_PER_MTOK` (defaults match claude-sonnet-5-5: 2.0, 10.0, 0.10, 2.50; change them if you change `CLAUDE_MODEL`); the Anthropic console spend limit remains the hard backstop |
+| `BACKUP_DIR` / `BACKUP_KEEP_DAYS` | no | Defaults `/data/backups` and `14` |
 | `GITHUB_REPO` | yes | `owner/repo` |
 | `GITHUB_TOKEN` | yes | Fine-grained PAT |
 | `GITHUB_STAGING_BRANCH` | no | Default `staging` |

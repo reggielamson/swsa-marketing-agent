@@ -75,8 +75,23 @@ CREATE TRIGGER audit_log_no_delete BEFORE DELETE ON audit_log
   BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;
 """
 
+SCHEMA_V2 = """
+CREATE TABLE usage (
+  id                 INTEGER PRIMARY KEY,
+  at                 TEXT NOT NULL,
+  user_phone         TEXT NOT NULL REFERENCES users(phone),
+  model              TEXT,
+  input_tokens       INTEGER NOT NULL DEFAULT 0,
+  output_tokens      INTEGER NOT NULL DEFAULT 0,
+  cache_read_tokens  INTEGER NOT NULL DEFAULT 0,
+  cache_write_tokens INTEGER NOT NULL DEFAULT 0,
+  cost_usd           REAL NOT NULL DEFAULT 0
+);
+CREATE INDEX usage_at ON usage(at);
+"""
+
 # Append new migrations to the end; the index + 1 is the PRAGMA user_version.
-MIGRATIONS = [SCHEMA_V1]
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2]
 
 
 def now() -> datetime:

@@ -3,12 +3,15 @@ Living status file. Update it at the end of every working session. **Never put s
 ## Current milestone
 **M3 done**: deployed and verified live 2026-12-26 (video -> draft -> Approve -> 3 Buffer drafts). Buffer is in DRAFTS-only mode. Next: choose between tuning/going live, M5 hardening, or M4. M0 checklist: [docs/15-m0-setup-checklist.md](docs/15-m0-setup-checklist.md)
 ## Next action
-**M3 is live in drafts-only mode.** Verified on the droplet: media download, Claude calls with prompt caching (write 2796, then reads), WhatsApp preview + reply buttons, Buffer upload and 3 `createPost` calls, summary reply. The earlier "untested live" items (buttons, GraphQL variables, TikTok without metadata) all worked.
-1. **You:** delete the test drafts in Buffer.
-2. Tune `config/brand-voice.md` from a few real drafts (still the stub with [confirm] markers). Staff list still has Reggie only.
-3. Before flipping `BUFFER_SAVE_TO_DRAFT=false` (real posting), do the M5 items that matter most: per-user daily message cap and a cost cap, plus one deliberate real-publish test on a single channel. Also check: a `shareNow` post cannot be undone from here.
-4. Then M4 (website flow: site clone, file tools, commit to `staging`, PR to `main`) or the rest of M5 (retries, backups, log rotation, uptime monitor, production-number cutover, staff onboarding).
-Left over from M0 (none block): Google Voice monthly reminder, Meta business verification (waiting on Meta), GITHUB token expiry date in step 7 notes, check STAGING_URL in the droplet .env is not a placeholder.
+**M5 hardening is built locally (118 tests, mutation-checked), NOT yet committed or deployed.** Added: per-user daily message cap and daily/monthly estimated-cost caps (usage table, schema v2), WhatsApp send/download retries, verified SQLite backups with restore scripts, `/healthz` that checks the database plus a Docker healthcheck, quieter logs (httpx URLs no longer at INFO), GitHub Actions CI (ruff, pytest, pip-audit).
+1. Commit and push (waiting on your OK), then on the droplet: `git pull`, `docker compose up -d --build` (the DB migrates itself to v2). Logs should show a healthy container (`docker compose ps` shows `healthy`).
+2. Droplet: install the nightly backup cron (see docs/09), run `scripts/backup.sh` once, then do one restore test with `scripts/restore.sh`. Turn on DigitalOcean droplet backups or copy backups off-box.
+3. Set up a free external uptime monitor on `https://agents.reggielamson.com/healthz`.
+4. Set the Anthropic console monthly spend limit (the hard backstop behind the app caps).
+5. One deliberate real-publish test on a single channel before setting `BUFFER_SAVE_TO_DRAFT=false`.
+6. Still open in M5: production number cutover (Google Voice / Meta business verification), staff onboarding, real staff in `users.yaml`.
+Then M4 (website flow).
+Left over from M0 (none block): Google Voice monthly reminder, Meta business verification (waiting on Meta), GITHUB token expiry date, check STAGING_URL in the droplet .env is not a placeholder.
 ## How to resume
 Start a new Claude Code session in this repo and say: **"continue M1"**. Claude should read this file and `docs/13-roadmap.md`, then pick up at "Next action".
 ## Status by step
@@ -67,3 +70,4 @@ Legend: `todo` / `in progress` / `waiting` (blocked on an outside party) / `done
 | 2026-12-25 | M2 deployed to droplet; fixed PUBLIC_BASE_URL placeholder in droplet .env; media link verified. |
 | 2026-12-25 | M3 built locally: Claude agent loop with prompt caching, draft-only tools, approval state machine, executor + Buffer client, buttons/yes/status/cancel-all, docs 04/05/07/11/13. 96 tests; live Claude check OK. Not committed or deployed. |
 | 2026-12-26 | M3 committed (42c2d4f), deployed, verified live from phone: logs show media download, Claude with caching, Buffer upload + 3 drafts, WhatsApp buttons. Drafts-only mode. |
+| 2026-12-26 | Brand voice tuned from real posts (970b9a8). M5 hardening built locally: caps, retries, backups/restore, healthz, CI. 118 tests. Not committed or deployed. |

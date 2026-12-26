@@ -70,6 +70,9 @@ async def _cleanup_loop(settings: Settings) -> None:
 async def lifespan(_: FastAPI):
     settings = get_settings()
     logging.basicConfig(level=settings.log_level)
+    # httpx logs full request URLs at INFO, including short-lived signed media URLs.
+    for noisy in ("httpx", "httpx2", "httpcore"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
     db.init(settings.database_path)
     Path(settings.media_dir).mkdir(parents=True, exist_ok=True)
     _load_users(settings.users_file)  # fail fast on a missing/invalid allowlist
@@ -83,8 +86,15 @@ app = FastAPI(title="SWSA marketing agent", lifespan=lifespan)
 
 
 @app.get("/healthz")
-def healthz() -> dict:
-    return {"ok": True}
+def healthz(settings: Settings = Depends(get_settings)) -> Response:
+    """Liveness plus a database check, for the container healthcheck and the uptime monitor."""
+    try:
+        with closing(db.connect(settings.database_path)) as conn:
+            conn.execute("SELECT 1 FROM users LIMIT 1")
+    except Exception:
+        log.exception("healthz: database check failed")
+        return Response('{"ok":false}', status_code=503, media_type="application/json")
+    return Response('{"ok":true}', media_type="application/json")
 
 
 @app.get("/webhook")

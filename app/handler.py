@@ -6,7 +6,7 @@ import re
 import sqlite3
 from collections import defaultdict
 
-from app import actions, db, executor
+from app import actions, db, executor, limits
 from app.agent import FAILED_TEXT, Agent, ToolContext
 from app.buffer import BufferClient
 from app.config import Settings
@@ -71,6 +71,13 @@ async def _dispatch(settings, conn, wa, agent, buffer, ev: InboundEvent) -> None
                 )
                 return
             # nothing awaiting: "yes" may be an answer to a question, so let the model see it
+    blocked = limits.check(conn, settings, user)
+    if blocked:
+        reason, text = blocked
+        db.audit(conn, user.phone, "limit_hit", {"reason": reason})
+        log.warning("model call blocked: %s", reason)
+        await reply_text(conn, wa, user, text)
+        return
     ctx = ToolContext(settings, conn, wa, user)
     result = await agent.run(ctx)
     if result.text:

@@ -17,6 +17,6 @@ Estimates only; verify current pricing before committing.
 
 ## Cost controls
 - Anthropic spend limit.
-- Per-user daily message cap.
+- Per-user daily message cap (`DAILY_MESSAGE_CAP`) and estimated Claude spend caps per day and per month (`DAILY_COST_CAP_USD`, `MONTHLY_COST_CAP_USD`), enforced before every model call from the `usage` table.
 - Iteration cap per agent turn.
 - Media retention of 30 days to bound disk use.

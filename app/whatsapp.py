@@ -1,5 +1,6 @@
 """WhatsApp Cloud API client (official API only). See docs/02."""
 
+import asyncio
 import hashlib
 import hmac
 import re
@@ -55,9 +56,32 @@ def split_text(text: str, limit: int = MAX_TEXT) -> list[str]:
 class WhatsAppClient:
     """Thin async wrapper over the Graph API. `transport` is for tests (httpx.MockTransport)."""
 
-    def __init__(self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None):
+    def __init__(
+        self,
+        settings: Settings,
+        transport: httpx.AsyncBaseTransport | None = None,
+        sleep=asyncio.sleep,
+    ):
         self._s = settings
         self._transport = transport
+        self._sleep = sleep
+
+    async def _request(self, method: str, url: str, **kw) -> httpx.Response:
+        """Retry connection failures, 429 and 502/503/504 up to 3 attempts with backoff.
+
+        Read timeouts are not retried (the message may already have been accepted).
+        """
+        for attempt in range(3):
+            try:
+                async with self._http() as http:
+                    resp = await http.request(method, url, **kw)
+                if resp.status_code not in (429, 502, 503, 504) or attempt == 2:
+                    return resp
+            except (httpx.ConnectError, httpx.ConnectTimeout):
+                if attempt == 2:
+                    raise
+            await self._sleep(0.5 * 2**attempt)
+        raise AssertionError("unreachable")
 
     def _http(self) -> httpx.AsyncClient:
         return httpx.AsyncClient(
@@ -71,10 +95,9 @@ class WhatsAppClient:
 
     async def _send(self, payload: dict) -> str | None:
         body = {"messaging_product": "whatsapp", "recipient_type": "individual", **payload}
-        async with self._http() as http:
-            resp = await http.post(
-                self._graph(f"{self._s.whatsapp_phone_number_id}/messages"), json=body
-            )
+        resp = await self._request(
+            "POST", self._graph(f"{self._s.whatsapp_phone_number_id}/messages"), json=body
+        )
         if resp.status_code >= 400:
             # Do not include the request body or token in the error.
             raise WhatsAppError(f"send failed: HTTP {resp.status_code} {resp.text[:300]}")
@@ -125,8 +148,7 @@ class WhatsAppClient:
         """GET /{media_id} -> {url, mime_type, file_size, ...} (the url is short-lived)."""
         if not _MEDIA_ID.fullmatch(media_id):
             raise WhatsAppError("invalid media id")
-        async with self._http() as http:
-            resp = await http.get(self._graph(media_id))
+        resp = await self._request("GET", self._graph(media_id))
         if resp.status_code >= 400:
             raise WhatsAppError(f"media lookup failed: HTTP {resp.status_code}")
         return resp.json()
