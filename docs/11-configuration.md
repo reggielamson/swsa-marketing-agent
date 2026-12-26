@@ -28,6 +28,11 @@ All settings load from environment variables via Pydantic settings. `.env.exampl
 | `DAILY_COST_CAP_USD` | no | Default `2.0`. Estimated Claude spend (all users, rolling 24 h) at which model calls stop |
 | `MONTHLY_COST_CAP_USD` | no | Default `15.0`. Same, per calendar month (UTC). Estimates use `PRICE_INPUT_PER_MTOK`, `PRICE_OUTPUT_PER_MTOK`, `PRICE_CACHE_READ_PER_MTOK`, `PRICE_CACHE_WRITE_PER_MTOK` (defaults match claude-sonnet-5-5: 2.0, 10.0, 0.10, 2.50; change them if you change `CLAUDE_MODEL`); the Anthropic console spend limit remains the hard backstop |
 | `BACKUP_DIR` / `BACKUP_KEEP_DAYS` | no | Defaults `/data/backups` and `14` |
+| `GITHUB_COMMITTER_NAME` / `GITHUB_COMMITTER_EMAIL` | no | Bot identity on site commits (defaults `SWSA Marketing Agent` / `swsa-agent@users.noreply.github.com`) |
+| `SITE_EDITABLE_PATHS` | no | Comma-separated globs the agent may edit. Default `*.html,styles.css,press/**,jnc27/**,images/**`. Blocked regardless: `.git`, `.github`, `.claude`, `.env*`, `*.md`, `*.xlsx`, keys, `.htaccess`, `marketing-assets/` |
+| `SITE_BANNER_PAGES` | no | Pages that get the banner. Default: the six live root pages |
+| `SITE_IMAGE_MAX_WIDTH` | no | Default `1600`. Photos for the site are downscaled to this width and stripped of metadata |
+| `SITE_REFERENCE_FILES` | no | Default `CLAUDE.md,site-profile.md`. Read-only design notes the agent may read when building new pages |
 | `GITHUB_REPO` | yes | `owner/repo` |
 | `GITHUB_TOKEN` | yes | Fine-grained PAT |
 | `GITHUB_STAGING_BRANCH` | no | Default `staging` |

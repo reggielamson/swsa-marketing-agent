@@ -1,6 +1,8 @@
 import hashlib
 import hmac
 import json
+import shutil
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -12,6 +14,7 @@ from app.agent import Agent
 from app.buffer import BufferError
 from app.config import Settings, get_settings
 from app.handler import make_handler
+from app.site_git import SiteRepo
 from app.users import User
 from app.whatsapp import MediaTooLarge
 
@@ -222,3 +225,179 @@ def agent_env(settings, wa, users, conn, buffer):
     yield env
     main.app.dependency_overrides.clear()
     assert not llm.exhausted, "the agent called the model more times than the test scripted"
+
+
+# ---------------------------------------------------------------- M4 site fixtures
+
+PAGE = (
+    "<!DOCTYPE html>\n<html>\n<head><title>{t}</title></head>\n<body>\n"
+    "<nav><a href='index.html'>Home</a></nav>\n<h1>{t}</h1>\n<p>Phone: 555-0000</p>\n"
+    "<footer>SWSA</footer>\n</body>\n</html>\n"
+)
+SITE_TOKEN = "ghp_FAKETOKENabcdefghijklmnopqrstuvwx1234"
+
+
+def git(cwd, *args, check=True):
+    r = subprocess.run(
+        check=False,
+        args=[
+            "git",
+            "-c",
+            "user.name=T",
+            "-c",
+            "user.email=t@example.com",
+            "-c",
+            "core.autocrlf=false",
+            *args,
+        ],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+    )
+    if check and r.returncode:
+        raise RuntimeError(f"git {args} failed: {r.stderr}")
+    return r.stdout.strip()
+
+
+class SiteOrigin:
+    """A throwaway bare 'origin' with main and staging, seeded like the live site."""
+
+    def __init__(self, root: Path):
+        self.root = root
+        self.url = str(root / "origin.git")
+        git(root, "init", "-q", "--bare", "-b", "main", self.url)
+        self.work = root / "seed"
+        git(root, "clone", "-q", self.url, str(self.work))
+        git(self.work, "checkout", "-q", "-b", "main")
+        for name in ("index.html", "about.html"):
+            (self.work / name).write_text(PAGE.format(t=name))
+        (self.work / "styles.css").write_text("body{margin:0}\n")
+        (self.work / "notes.md").write_text("internal notes\n")
+        (self.work / "marketing-assets").mkdir()
+        (self.work / "marketing-assets" / "x.html").write_text(PAGE.format(t="x"))
+        git(self.work, "add", "-A")
+        git(self.work, "commit", "-q", "-m", "seed")
+        git(self.work, "push", "-q", "origin", "main")
+        git(self.work, "checkout", "-q", "-b", "staging")
+        git(self.work, "push", "-q", "origin", "staging")
+
+    def push(self, branch: str, path: str, content: str) -> str:
+        """Simulate someone else pushing a change to origin/<branch>."""
+        other = self.root / f"other-{abs(hash((branch, path, content)))}"
+        git(self.root, "clone", "-q", self.url, str(other))
+        git(other, "checkout", "-q", branch)
+        target = other / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content)
+        git(other, "add", "-A")
+        git(other, "commit", "-q", "-m", f"other: {path}")
+        git(other, "push", "-q", "origin", branch)
+        return git(other, "rev-parse", "HEAD")
+
+    def push_bytes(self, branch: str, path: str, data: bytes) -> str:
+        other = self.root / f"otherb-{abs(hash((branch, path, data)))}"
+        git(self.root, "clone", "-q", self.url, str(other))
+        git(other, "checkout", "-q", branch)
+        target = other / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        git(other, "add", "-A")
+        git(other, "commit", "-q", "-m", f"other bytes: {path}")
+        git(other, "push", "-q", "origin", branch)
+        return git(other, "rev-parse", "HEAD")
+
+    def push_symlink(self, branch: str, path: str, target: str) -> str:
+        import os
+
+        other = self.root / f"otherl-{abs(hash((branch, path, target)))}"
+        git(self.root, "clone", "-q", self.url, str(other))
+        git(other, "checkout", "-q", branch)
+        link = other / path
+        link.parent.mkdir(parents=True, exist_ok=True)
+        if link.is_dir() and not link.is_symlink():
+            shutil.rmtree(link)
+        elif link.exists() or link.is_symlink():
+            link.unlink()
+        os.symlink(target, link)
+        git(other, "add", "-A")
+        git(other, "commit", "-q", "-m", f"link: {path}")
+        git(other, "push", "-q", "origin", branch)
+        return git(other, "rev-parse", "HEAD")
+
+    def raw(self, branch: str, path: str) -> bytes:
+        """Exact bytes of a file on origin (no newline translation)."""
+        return subprocess.run(
+            ["git", "--git-dir", self.url, "show", f"{branch}:{path}"],
+            capture_output=True,
+            check=True,
+        ).stdout
+
+    def head(self, branch: str) -> str:
+        return git(self.root, "--git-dir", self.url, "rev-parse", branch)
+
+    def show(self, branch: str, path: str) -> str:
+        return git(self.root, "--git-dir", self.url, "show", f"{branch}:{path}")
+
+
+@pytest.fixture
+def site_origin(tmp_path):
+    return SiteOrigin(tmp_path)
+
+
+@pytest.fixture
+def site_settings(settings, site_origin, tmp_path):
+    settings.github_repo = "owner/site"
+    settings.github_token = SITE_TOKEN
+    settings.site_remote_url = site_origin.url
+    settings.site_clone_dir = str(tmp_path / "clone")
+    settings.staging_url = "https://staging.example.org"
+    return settings
+
+
+@pytest.fixture
+def site_env(site_settings, wa, users, conn, buffer, github):
+    """Like agent_env, but the agent also has a SiteRepo (real git, local bare origin)."""
+    site_settings.buffer_save_to_draft = True
+    llm = ScriptedLLM()
+    repo = SiteRepo(site_settings)
+    agent = Agent(site_settings, llm, brand_voice="Be warm.", site=repo)
+    env = SimpleNamespace(
+        llm=llm,
+        agent=agent,
+        repo=repo,
+        github=github,
+        handler=make_handler(agent, buffer, site=repo, github=github),
+    )
+    main.app.dependency_overrides[get_settings] = lambda: site_settings
+    main.app.dependency_overrides[main.get_users] = lambda: users
+    main.app.dependency_overrides[main.get_wa] = lambda: wa
+    main.app.dependency_overrides[main.get_handler] = lambda: env.handler
+    env.client = TestClient(main.app)
+    yield env
+    main.app.dependency_overrides.clear()
+    assert not llm.exhausted, "the agent called the model more times than the test scripted"
+
+
+class FakeGitHub:
+    """Stands in for GitHubClient: records PR calls; can report an existing PR or fail."""
+
+    def __init__(self):
+        self.opened: list[dict] = []
+        self.existing: dict | None = None
+        self.fail = False
+
+    async def find_open_pr(self, head, base):
+        return self.existing
+
+    async def open_pr(self, head, base, title, body):
+        from app.github import GitHubError
+
+        if self.fail:
+            raise GitHubError("GitHub rejected the pull request")
+        self.opened.append({"head": head, "base": base, "title": title, "body": body})
+        return {"html_url": "https://github.com/owner/site/pull/7", "number": 7}
+
+
+@pytest.fixture
+def github():
+    return FakeGitHub()

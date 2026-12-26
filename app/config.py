@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -54,6 +55,47 @@ class Settings(BaseSettings):
     price_cache_write_per_mtok: float = 2.50
     backup_dir: str = "/data/backups"
     backup_keep_days: int = 14
+
+    # Website flow (docs/06)
+    github_repo: str = ""  # owner/name of the site repo
+    github_token: str = ""  # fine-grained PAT limited to that repo
+    github_staging_branch: str = "staging"
+    github_main_branch: str = "main"
+    github_committer_name: str = "SWSA Marketing Agent"
+    github_committer_email: str = "swsa-agent@users.noreply.github.com"
+    site_clone_dir: str = "/data/site"
+    site_remote_url: str = ""  # tests only; empty means https://github.com/<github_repo>.git
+    staging_url: str = ""
+    site_editable_paths: str = "*.html,styles.css,press/**,jnc27/**,images/**"
+    site_banner_pages: str = (
+        "index.html,about.html,brew-ski-fest.html,golf-tournament.html,jumpfest.html,privacy.html"
+    )
+    site_image_max_width: int = 1600
+    # Read-only reference files the agent may read for design guidance (not editable).
+    site_reference_files: str = "CLAUDE.md,site-profile.md"
+
+    @property
+    def editable_globs(self) -> list[str]:
+        return [g.strip() for g in self.site_editable_paths.split(",") if g.strip()]
+
+    @property
+    def reference_files(self) -> list[str]:
+        return [p.strip() for p in self.site_reference_files.split(",") if p.strip()]
+
+    @property
+    def banner_pages(self) -> list[str]:
+        return [p.strip() for p in self.site_banner_pages.split(",") if p.strip()]
+
+    @model_validator(mode="after")
+    def _staging_is_not_main(self):
+        # The agent pushes to the staging branch only; never let that name be the main branch.
+        if self.github_staging_branch.strip().lower() == self.github_main_branch.strip().lower():
+            raise ValueError("GITHUB_STAGING_BRANCH and GITHUB_MAIN_BRANCH must differ")
+        return self
+
+    @property
+    def site_enabled(self) -> bool:
+        return bool(self.github_repo and self.github_token)
 
     @property
     def buffer_channels(self) -> dict[str, str]:

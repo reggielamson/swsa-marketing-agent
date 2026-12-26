@@ -86,7 +86,11 @@ def test_agent_module_cannot_reach_buffer_or_executor():
         elif isinstance(node, ast.ImportFrom):
             imported.add(node.module or "")
             imported |= {f"{node.module}.{a.name}" for a in node.names}
-    assert not {i for i in imported if "buffer" in i or "executor" in i}
+    assert not {
+        i for i in imported if any(w in i for w in ("buffer", "executor", "site_git", "github"))
+    }
+    # and it never names the only function that commits and pushes the website
+    assert "apply_and_push" not in Path("app/agent.py").read_text()
 
 
 def test_unknown_tool_is_an_error_not_an_action(agent_env, wa, conn, buffer):
@@ -427,12 +431,12 @@ def test_editor_cannot_approve_site_pr(agent_env, wa, conn, buffer):
     assert rows(conn, "SELECT * FROM audit_log WHERE event='approval_denied'")
 
 
-def test_admin_can_approve_other_users_draft_but_non_social_kinds_are_not_run_yet(
+def test_site_kinds_are_not_run_when_website_changes_are_not_configured(
     agent_env, wa, conn, buffer
 ):
     aid = _insert_action(conn, EDITOR.phone, "site_pr")
     send(agent_env, button_msg(f"approve:{aid}"))  # ADMIN taps
-    assert "can't run that kind" in wa.sent[-1][2] and buffer.posts == []
+    assert "aren't set up" in wa.sent[-1][2] and buffer.posts == []
     assert actions.get(conn, aid)["status"] == "AWAITING_APPROVAL"
 
 

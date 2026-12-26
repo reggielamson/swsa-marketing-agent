@@ -35,12 +35,14 @@
 **Done when:** from WhatsApp, a video post goes to IG, FB, and TikTok after Approve, and an image post goes to IG and FB only.
 
 ## M4 - Website flow
-- [ ] Site clone, sync, file tools
-- [ ] Guardrails and syntax checks
-- [ ] Commit to `staging`, staging URL reply
-- [ ] PR to `main`, admin-only
+- [x] Site clone, sync, file tools
+- [x] Guardrails (allowlist, size cap, secret scan, HTML sanity; no PHP/JS on this site)
+- [x] Commit to `staging`, staging URL reply (built; live check pending)
+- [x] PR to `main`, admin-only (built; live check pending)
 
-**Done when:** a text change requested by chat appears on the Plesk staging site, and an admin-approved PR opens against `main`.
+- [x] Banner set/clear, new pages, image swaps (added in the M4 design)
+
+**Done when:** a text change requested by chat appears on the Plesk staging site, and an admin-approved PR opens against `main`. (Code complete and tested with local git; the live run against the real repo is the remaining step.)
 
 ## M5 - Hardening and go-live
 - [x] Retries (WhatsApp and Buffer), message/cost caps, user-facing limit messages
