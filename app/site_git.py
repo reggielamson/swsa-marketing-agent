@@ -20,6 +20,12 @@ from app.config import Settings
 log = logging.getLogger("agent.site")
 
 
+def _text(x: str | bytes | None) -> str:
+    if isinstance(x, bytes):
+        return x.decode("utf-8", "replace")
+    return x or ""
+
+
 class _PerLoopLock:
     """An asyncio lock per running event loop.
 
@@ -60,6 +66,15 @@ class SiteError(Exception):
     """User-safe message; never contains the token."""
 
 
+def write_askpass(path: Path) -> Path:
+    """Write the GIT_ASKPASS helper. It holds no secret: it reads the token from $SITE_GIT_TOKEN."""
+    path.write_text(
+        '#!/bin/sh\ncase "$1" in *sername*) echo x-access-token;; *) echo "$SITE_GIT_TOKEN";; esac\n'
+    )
+    path.chmod(stat.S_IRWXU)
+    return path
+
+
 class SiteConflict(SiteError):
     """Merging main into staging conflicted. A human must resolve it."""
 
@@ -79,7 +94,9 @@ class SiteRepo:
         t = self._s.github_token
         return text.replace(t, "***") if t else text
 
-    def _run(self, args: list[str], *, cwd: Path | None, auth: bool = False) -> str:
+    def _run(
+        self, args: list[str], *, cwd: Path | None, auth: bool = False, binary: bool = False
+    ) -> str | bytes:
         env = {
             **os.environ,
             "GIT_TERMINAL_PROMPT": "0",
@@ -90,13 +107,8 @@ class SiteRepo:
         try:
             if auth and self._s.github_token:
                 fd, name = tempfile.mkstemp(prefix="askpass-", suffix=".sh")
-                askpass = Path(name)
-                with os.fdopen(fd, "w") as f:
-                    f.write(
-                        '#!/bin/sh\ncase "$1" in *sername*) echo x-access-token;; '
-                        '*) echo "$SITE_GIT_TOKEN";; esac\n'
-                    )
-                askpass.chmod(stat.S_IRWXU)
+                os.close(fd)
+                askpass = write_askpass(Path(name))
                 env["GIT_ASKPASS"] = str(askpass)
                 env["SITE_GIT_TOKEN"] = self._s.github_token
             cmd = [
@@ -117,9 +129,10 @@ class SiteRepo:
                 cwd=cwd,
                 env=env,
                 capture_output=True,
-                text=True,
-                errors="replace",
                 timeout=120,
+                # Text mode (universal newlines) would rewrite CRLF pages: reads that feed edits
+                # use binary mode and decode themselves.
+                **({} if binary else {"text": True, "errors": "replace"}),
             )
         except subprocess.TimeoutExpired as e:
             raise SiteError(f"git {args[0]} timed out") from e
@@ -127,7 +140,8 @@ class SiteRepo:
             if askpass:
                 askpass.unlink(missing_ok=True)
         if r.returncode:
-            detail = self._scrub((r.stderr or r.stdout or "").strip())
+            err, out = (_text(r.stderr), _text(r.stdout))
+            detail = self._scrub((err or out).strip())
             log.warning("git %s failed: %s", args[0], detail[:300])
             raise SiteError(
                 f"git {args[0]} failed: {detail.splitlines()[-1][:200] if detail else ''}"
@@ -173,15 +187,33 @@ class SiteRepo:
 
     # ------------------------------------------------------------------ reads (tracked files at HEAD)
 
-    def _read_run(self, args: list[str]) -> str | None:
+    def _read_run(self, args: list[str], *, binary: bool = False):
         try:
-            return self._run(args, cwd=self.dir)
+            return self._run(args, cwd=self.dir, binary=binary)
         except SiteError:
             return None
 
     def read(self, path: str) -> str | None:
-        out = self._read_run(["show", f"HEAD:{path}"])
-        return out
+        """Exact text of a tracked file at HEAD (line endings kept). None if it is missing or is
+        not valid UTF-8, so a page in another encoding is never silently rewritten."""
+        raw = self._read_run(["show", f"HEAD:{path}"], binary=True)
+        if raw is None:
+            return None
+        try:
+            return raw.decode("utf-8")
+        except UnicodeDecodeError:
+            return None
+
+    def link_in_path(self, path: str) -> bool:
+        """True if the path, or any folder above it, is a symbolic link in the working copy."""
+        cur = self.dir
+        for part in path.split("/"):
+            cur = cur / part
+            if cur.is_symlink():
+                return True
+            if not cur.exists():
+                return False
+        return False
 
     def list_files(self, prefix: str = "") -> list[str]:
         out = self._read_run(["ls-files", "-z"]) or ""
@@ -213,14 +245,24 @@ class SiteRepo:
     # ------------------------------------------------------------------ write (executor only)
 
     def _assert_bases(self, files: list[dict]) -> None:
+        """Every file must still be as it was when the change was proposed (same rule as recheck)."""
         for f in files:
-            base = f.get("base_sha")
-            if f.get("op") == "modify" and base is not None and self.blob_sha(f["path"]) != base:
+            if "base_sha" not in f:
+                continue
+            current = self.blob_sha(f["path"])
+            if f["base_sha"] is None:
+                if current is not None:
+                    raise SiteError(
+                        f"{f['path']} already exists on staging now. Please ask me again."
+                    )
+            elif current != f["base_sha"]:
                 raise SiteError(
                     f"{f['path']} changed on staging since you asked. Please ask me again."
                 )
 
     def _write(self, f: dict) -> None:
+        if self.link_in_path(f["path"]):
+            raise SiteError(f"{f['path']} is (or is inside) a link, so I won't write to it.")
         target = (self.dir / f["path"]).resolve()
         try:
             rel = target.relative_to(self.dir.resolve())
@@ -232,19 +274,33 @@ class SiteRepo:
         if f.get("op") == "image":
             target.write_bytes(Path(f["image_path"]).read_bytes())
         else:
-            target.write_text(f["content"], encoding="utf-8")
+            target.write_bytes(f["content"].encode("utf-8"))
+
+    async def _discard(self) -> None:
+        """Throw away anything half-written so the next sync is not blocked by a dirty clone."""
+        try:
+            await self._git("reset", "-q", "--hard", "HEAD")
+            await self._git("clean", "-fdq")
+        except SiteError:
+            log.exception("could not clean the site copy after a failed change")
 
     async def apply_and_push(self, files: list[dict], message: str) -> str:
         """Write the files, commit as the bot, push to staging. One resync-and-retry if rejected."""
         branch = self._s.github_staging_branch
         for attempt in range(2):
             self._assert_bases(files)
-            for f in files:
-                self._write(f)
-            await self._git("add", "-A")
-            if not (await self._git("status", "--porcelain")).strip():
-                raise SiteError("Nothing to change: those files already look that way.")
-            await self._git("commit", "-q", "-m", message)
+            try:
+                for f in files:
+                    self._write(f)
+                await self._git("add", "-A")
+                if not (await self._git("status", "--porcelain")).strip():
+                    raise SiteError("Nothing to change: those files already look that way.")
+                await self._git("commit", "-q", "-m", message)
+            except Exception as e:
+                await self._discard()
+                if isinstance(e, SiteError):
+                    raise
+                raise SiteError("I couldn't write those files, so nothing was changed.") from e
             try:
                 await self._git("push", "-q", "origin", f"HEAD:refs/heads/{branch}", auth=True)
             except SiteError:

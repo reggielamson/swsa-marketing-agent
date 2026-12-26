@@ -100,6 +100,21 @@ def _text_entry(path: str, old: str | None, new: str, base: str | None) -> tuple
     return change, file
 
 
+def _uniform_crlf(text: str) -> bool:
+    return "\r\n" in text and text.count("\n") == text.count("\r\n")
+
+
+def _as_crlf(text: str) -> str:
+    return text.replace("\r\n", "\n").replace("\n", "\r\n")
+
+
+def _load(repo: SiteRepo, path: str) -> str:
+    text = repo.read(path)
+    if text is None:
+        raise ProposalError(f"'{path}' isn't a plain text file I can edit safely.")
+    return text
+
+
 def _apply_replacements(path: str, text: str, replacements: list[dict]) -> str:
     """Each `old` must occur exactly once in the text as it stands at that step."""
     if not replacements:
@@ -142,6 +157,8 @@ def propose_edit(
         if path in seen:
             raise ProposalError(f"'{path}' appears twice in one change.")
         seen.add(path)
+        if repo.link_in_path(path):
+            raise ProposalError(f"'{path}' is (or is inside) a link, so I won't edit it.")
         base = repo.blob_sha(path)
         if "media_id" in e:
             src = (media or {}).get(e["media_id"])
@@ -179,10 +196,15 @@ def propose_edit(
             )
             continue
         if "replacements" in e:
-            current = repo.read(path) if base else None
-            if current is None:
+            if not base:
                 raise ProposalError(f"'{path}' doesn't exist, so I can't replace text in it.")
-            new = _apply_replacements(path, current, e["replacements"])
+            current = _load(repo, path)
+            crlf = _uniform_crlf(current)
+            new = _apply_replacements(
+                path, current.replace("\r\n", "\n") if crlf else current, e["replacements"]
+            )
+            if crlf:  # keep the page's own line endings, so only the edited lines change
+                new = _as_crlf(new)
             change, file = _text_entry(path, current, new, base)
             changes.append(change)
             files.append(file)
@@ -190,7 +212,9 @@ def propose_edit(
         new = e.get("content")
         if not isinstance(new, str):
             raise ProposalError(f"No new content was given for '{path}'.")
-        old = repo.read(path) if base else None
+        old = _load(repo, path) if base else None
+        if old is not None and _uniform_crlf(old):
+            new = _as_crlf(new)
         if old is not None and old == new:
             raise ProposalError(f"'{path}' already looks that way, so there is nothing to change.")
         change, file = _text_entry(path, old, new, base)
@@ -203,9 +227,12 @@ def propose_banner(settings: Settings, repo: SiteRepo, text: str, link: str | No
     changes, files, notes = [], [], []
     for page in settings.banner_pages:
         path = check_path(settings, page)
+        if repo.link_in_path(path):
+            notes.append(f"{path} is a link, so I skipped it")
+            continue
         old = repo.read(path)
         if old is None:
-            notes.append(f"{path} was not found, so I skipped it")
+            notes.append(f"{path} was not found (or isn't plain text), so I skipped it")
             continue
         new = set_banner(old, text, link)
         if new == old:
@@ -229,6 +256,8 @@ def propose_clear_banner(settings: Settings, repo: SiteRepo) -> Proposal:
         try:
             path = check_path(settings, path)
         except GuardError:
+            continue
+        if repo.link_in_path(path):
             continue
         old = repo.read(path)
         if old is None or not has_banner(old):
@@ -280,6 +309,8 @@ def recheck(settings: Settings, repo: SiteRepo, payload: dict) -> None:
     changes = []
     for f in payload["files"]:
         path = check_path(settings, f["path"])
+        if repo.link_in_path(path):
+            raise SiteError(f"{path} is (or is inside) a link, so I won't change it.")
         current = repo.blob_sha(path)
         if f.get("base_sha") is None:
             if current is not None:

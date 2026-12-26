@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+import shutil
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
@@ -239,7 +240,16 @@ SITE_TOKEN = "ghp_FAKETOKENabcdefghijklmnopqrstuvwx1234"
 def git(cwd, *args, check=True):
     r = subprocess.run(
         check=False,
-        args=["git", "-c", "user.name=T", "-c", "user.email=t@example.com", *args],
+        args=[
+            "git",
+            "-c",
+            "user.name=T",
+            "-c",
+            "user.email=t@example.com",
+            "-c",
+            "core.autocrlf=false",
+            *args,
+        ],
         cwd=cwd,
         capture_output=True,
         text=True,
@@ -283,6 +293,44 @@ class SiteOrigin:
         git(other, "commit", "-q", "-m", f"other: {path}")
         git(other, "push", "-q", "origin", branch)
         return git(other, "rev-parse", "HEAD")
+
+    def push_bytes(self, branch: str, path: str, data: bytes) -> str:
+        other = self.root / f"otherb-{abs(hash((branch, path, data)))}"
+        git(self.root, "clone", "-q", self.url, str(other))
+        git(other, "checkout", "-q", branch)
+        target = other / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        git(other, "add", "-A")
+        git(other, "commit", "-q", "-m", f"other bytes: {path}")
+        git(other, "push", "-q", "origin", branch)
+        return git(other, "rev-parse", "HEAD")
+
+    def push_symlink(self, branch: str, path: str, target: str) -> str:
+        import os
+
+        other = self.root / f"otherl-{abs(hash((branch, path, target)))}"
+        git(self.root, "clone", "-q", self.url, str(other))
+        git(other, "checkout", "-q", branch)
+        link = other / path
+        link.parent.mkdir(parents=True, exist_ok=True)
+        if link.is_dir() and not link.is_symlink():
+            shutil.rmtree(link)
+        elif link.exists() or link.is_symlink():
+            link.unlink()
+        os.symlink(target, link)
+        git(other, "add", "-A")
+        git(other, "commit", "-q", "-m", f"link: {path}")
+        git(other, "push", "-q", "origin", branch)
+        return git(other, "rev-parse", "HEAD")
+
+    def raw(self, branch: str, path: str) -> bytes:
+        """Exact bytes of a file on origin (no newline translation)."""
+        return subprocess.run(
+            ["git", "--git-dir", self.url, "show", f"{branch}:{path}"],
+            capture_output=True,
+            check=True,
+        ).stdout
 
     def head(self, branch: str) -> str:
         return git(self.root, "--git-dir", self.url, "rev-parse", branch)

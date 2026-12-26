@@ -36,6 +36,12 @@ _SECRET = [
 ]
 _SCRIPTY = re.compile(r"(?i)<\s*script|javascript\s*:|\son[a-z]+\s*=")
 
+# Tags that can run code, load other sites into the page or send visitors elsewhere. A page that
+# already has one keeps it; a change may not add or alter one.
+_RISKY_TAGS = {"script", "iframe", "frame", "frameset", "object", "embed", "applet", "form", "base"}
+_URL_ATTRS = {"href", "src", "action", "formaction", "data", "xlink:href", "poster", "background"}
+_NO_SCRIPTS = "I can't add scripts, frames, forms, redirects or JavaScript handlers. An admin can."
+
 
 class GuardError(Exception):
     """Safe to show to the user."""
@@ -111,6 +117,46 @@ class _Tags(HTMLParser):
             self.closed[tag] += 1
 
 
+class _Risky(HTMLParser):
+    """Collects risky markup as it is really parsed (entities decoded, odd spacing tolerated)."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.found: Counter = Counter()
+
+    def handle_starttag(self, tag, attrs):
+        attrs = [(k.lower(), v or "") for k, v in attrs]
+        if tag in _RISKY_TAGS:
+            self.found[("tag", tag, tuple(sorted(attrs)))] += 1
+        elif tag == "meta" and any(
+            k == "http-equiv" and v.strip().lower() == "refresh" for k, v in attrs
+        ):
+            self.found[("refresh", tuple(sorted(attrs)))] += 1
+        for k, v in attrs:
+            if k.startswith("on") and k[2:].isalpha():
+                self.found[("handler", tag, k, v)] += 1
+            elif k == "srcdoc":
+                self.found[("srcdoc", tag, v)] += 1
+            elif k in _URL_ATTRS:
+                norm = "".join(ch for ch in v if ord(ch) > 32 and not ch.isspace()).lower()
+                is_image = tag == "img" and k == "src" and norm.startswith("data:image/")
+                if norm.startswith(("javascript:", "vbscript:")) or (
+                    norm.startswith("data:") and not is_image
+                ):
+                    self.found[("url", tag, k, norm)] += 1
+
+
+def _adds_risky_markup(old: str | None, new: str) -> bool:
+    def scan(html: str) -> Counter:
+        p = _Risky()
+        p.feed(html)
+        p.close()
+        return p.found
+
+    before, after = scan(old or ""), scan(new)
+    return any(n > before[k] for k, n in after.items())
+
+
 def _tags(html: str) -> _Tags:
     p = _Tags()
     p.feed(html)
@@ -160,10 +206,10 @@ def check_changes(settings: Settings, changes: list[dict]) -> None:
                 f"'{path}': that looks like it contains a secret or key, so I stopped."
             )
         if path.endswith(".html"):
-            if any(_SCRIPTY.search(line) for line in added):
-                raise GuardError(
-                    f"'{path}': I can't add scripts or JavaScript handlers. An admin can do that."
-                )
+            if any(_SCRIPTY.search(line) for line in added) or _adds_risky_markup(
+                c.get("old"), new
+            ):
+                raise GuardError(f"'{path}': {_NO_SCRIPTS}")
             check_html(c.get("old"), new)
     if total > MAX_CHANGED_LINES:
         raise GuardError(

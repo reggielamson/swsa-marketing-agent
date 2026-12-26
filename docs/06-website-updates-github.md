@@ -28,7 +28,10 @@ Auth: a fine-grained PAT (`GITHUB_TOKEN`) limited to this repo with Contents: re
 - Only `.html` and `.css` are edited as text; images only as jpg/png/webp/gif names from photos the user sent.
 - **Size:** at most 10 files and 300 changed lines per commit.
 - **Secret scan** on added lines (GitHub/Anthropic/AWS/Slack keys, private keys, `token=...`).
-- **No scripts:** added lines may not contain `<script`, `javascript:` or inline `on...=` handlers.
+- **No scripts or redirects:** the new HTML is parsed (entities decoded, odd spacing tolerated) and a change may not add or alter `<script>`, `<iframe>`/`<frame>`, `<object>`/`<embed>`, `<form>`, `<base>`, `<meta http-equiv=refresh>`, any `on...` handler, or a `javascript:`/`vbscript:`/`data:` URL. A page that already has one keeps it. Raw `<script`, `javascript:` and `on...=` text on added lines is also refused.
+- **No links:** a path that is, or sits inside, a symbolic link is refused at proposal, at execution (`recheck`) and at write time; banner operations skip such pages with a note.
+- **Byte-exact edits:** files are read and written as UTF-8 bytes. A page that uses CRLF keeps CRLF (only the edited lines change); a page that is not valid UTF-8 is refused rather than saved with replacement characters.
+- **Branches:** `GITHUB_STAGING_BRANCH` and `GITHUB_MAIN_BRANCH` must differ (startup fails otherwise).
 - **HTML sanity:** `html/head/body/nav/footer` tags must balance; an edit may not remove a `<nav>`, `<footer>`, `<body>` or `<html>` the page had; new pages need `html`, `head` and `body`.
 - Edits are minimal: the model prefers `replacements` where each `old` text must match exactly once; whole-file content is for new pages.
 - The editor-visible diff is trimmed for WhatsApp.
@@ -53,5 +56,6 @@ Summaries of each change, list of files, staging URL, who requested the changes 
 ## Failure cases (the action becomes FAILED and the user is told in plain words)
 - A touched file changed on `staging` since the request: nothing is overwritten; ask again.
 - Push rejected twice: try again.
+- A write fails half way (disk full, a folder where a file is expected): everything half-written is discarded so the clone stays clean and the next request works.
 - Merge conflict syncing from `main`: an admin must resolve it; the clone is left clean.
 - GitHub rejects the token or the PR: a fixed, safe message (no response bodies, no token).

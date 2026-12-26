@@ -164,7 +164,7 @@ def test_dirty_tree_refuses_to_continue(site_settings):
         run(repo.sync())
 
 
-def test_reading_a_binary_file_does_not_crash(site_settings, site_origin):
+def test_reading_a_non_utf8_file_returns_none_instead_of_mangled_text(site_settings, site_origin):
     site_origin.push("staging", "images/a.jpg", "x")  # placeholder, then overwrite with bytes
     other = site_origin.root / "bin"
     git(site_origin.root, "clone", "-q", site_origin.url, str(other))
@@ -175,7 +175,7 @@ def test_reading_a_binary_file_does_not_crash(site_settings, site_origin):
     git(other, "push", "-q", "origin", "staging")
     repo = SiteRepo(site_settings)
     run(repo.sync())
-    assert isinstance(repo.read("images/b.jpg"), str)  # decoded with replacement, no exception
+    assert repo.read("images/b.jpg") is None  # no exception, and never U+FFFD-mangled text
     assert "images/b.jpg" in repo.list_files()
 
 

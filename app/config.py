@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -84,6 +85,13 @@ class Settings(BaseSettings):
     @property
     def banner_pages(self) -> list[str]:
         return [p.strip() for p in self.site_banner_pages.split(",") if p.strip()]
+
+    @model_validator(mode="after")
+    def _staging_is_not_main(self):
+        # The agent pushes to the staging branch only; never let that name be the main branch.
+        if self.github_staging_branch.strip().lower() == self.github_main_branch.strip().lower():
+            raise ValueError("GITHUB_STAGING_BRANCH and GITHUB_MAIN_BRANCH must differ")
+        return self
 
     @property
     def site_enabled(self) -> bool:
