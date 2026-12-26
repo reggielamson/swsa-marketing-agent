@@ -7,7 +7,7 @@ Living status file. Update it at the end of every working session. **Never put s
 1. Done and confirmed by you: nightly backup cron installed, DigitalOcean droplet backups on, Anthropic console monthly spend limit set, GitHub Actions green.
 2. Real-publish test passed (text-only post to Facebook, 2026-12-26; post deleted, droplet reverted to drafts only). Set `BUFFER_SAVE_TO_DRAFT=false` in the droplet .env (then `docker compose up -d --force-recreate app`) when staff should post for real. Not yet tested live: a real publish with video to Instagram and TikTok.
 3. Rest of M5: production number cutover (Google Voice / Meta business verification), staff onboarding and a how-to message, real staff in `users.yaml`.
-4. M4: website flow (site clone, file tools, commit to `staging`, PR to `main`).
+4. M4: website flow **code complete on branch `m4-website-flow`** (330 tests, whole-branch review fixed). Remaining: merge, deploy, then live check on the droplet (trivial text change -> Approve -> staging link; banner set/clear; admin PR approval, closed unmerged). Docker build with git is unverified.
 Left over from M0 (none block): Google Voice monthly reminder, Meta business verification (waiting on Meta), GITHUB token expiry date, check STAGING_URL in the droplet .env is not a placeholder.
 ## How to resume
 Start a new Claude Code session in this repo and say: **"continue M1"**. Claude should read this file and `docs/13-roadmap.md`, then pick up at "Next action".
@@ -71,3 +71,4 @@ Legend: `todo` / `in progress` / `waiting` (blocked on an outside party) / `done
 | 2026-12-26 | M5 hardening deployed (8cb6df2, cdd920a). healthz accepts HEAD (UptimeRobot got 405 before). Backup and restore tested OK on the droplet. |
 | 2026-12-26 | Confirmed: backup cron, droplet backups, Anthropic monthly spend limit, CI green. |
 | 2026-12-26 | Real-publish test (Facebook, text-only) succeeded; reverted to DRAFTS only. |
+- 2026-12-26: M4 website flow built (9 tasks, TDD, mutation-checked) and independently reviewed; 7 review findings fixed (byte-exact edits, clean failure, symlinks, markup guard, staging!=main, retry checks, askpass test). Minors deferred (see final summary). Nothing pushed or deployed yet.
