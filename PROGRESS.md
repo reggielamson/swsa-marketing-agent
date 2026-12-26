@@ -1,13 +1,13 @@
 # Progress
 Living status file. Update it at the end of every working session. **Never put secret values here**, only whether they exist.
 ## Current milestone
-**M3 - Agent and social flow**: built and tested locally (96 tests + a live Claude check), NOT yet committed or deployed. M1, M2 done; M2 deployed and verified live. M0 checklist: [docs/15-m0-setup-checklist.md](docs/15-m0-setup-checklist.md)
+**M3 done**: deployed and verified live 2026-12-26 (video -> draft -> Approve -> 3 Buffer drafts). Buffer is in DRAFTS-only mode. Next: choose between tuning/going live, M5 hardening, or M4. M0 checklist: [docs/15-m0-setup-checklist.md](docs/15-m0-setup-checklist.md)
 ## Next action
-**M3 is built but not committed or deployed.** Agent loop (app/agent.py), approval state machine (app/actions.py), executor (app/executor.py, the only code that calls Buffer), Buffer client, channel routing, button/yes/status/cancel-all handling, per-user lock. 96 tests pass; safety rules were mutation-checked. A live check against the real Claude API worked (request shape, prompt caching, brand voice, correct tool use).
-1. Commit and push (waiting on your OK), then deploy: `git pull`, `docker compose up -d --build`. The droplet `.env` needs ANTHROPIC_API_KEY and the BUFFER_* values (already obtained); no new secrets. **`BUFFER_SAVE_TO_DRAFT` defaults to true: Approve saves Buffer DRAFTS and publishes nothing.** Set it to `false` in the droplet `.env` only when you want real posting.
-2. First live test from your phone: send a video, ask for a post, tap Approve, then check the 3 drafts in Buffer (then delete them). Watch the logs for `agent enabled: ... Buffer mode=DRAFTS only`.
-3. Untested live (first use will tell): WhatsApp reply-button payloads; Buffer createPost via GraphQL variables; TikTok with no metadata; Instagram/Facebook Reel limits on a real clip.
-4. Then: tune the brand voice from real drafts; flip to live posting; M4 (website flow) or M5 (hardening: daily caps, cost caps, backups).
+**M3 is live in drafts-only mode.** Verified on the droplet: media download, Claude calls with prompt caching (write 2796, then reads), WhatsApp preview + reply buttons, Buffer upload and 3 `createPost` calls, summary reply. The earlier "untested live" items (buttons, GraphQL variables, TikTok without metadata) all worked.
+1. **You:** delete the test drafts in Buffer.
+2. Tune `config/brand-voice.md` from a few real drafts (still the stub with [confirm] markers). Staff list still has Reggie only.
+3. Before flipping `BUFFER_SAVE_TO_DRAFT=false` (real posting), do the M5 items that matter most: per-user daily message cap and a cost cap, plus one deliberate real-publish test on a single channel. Also check: a `shareNow` post cannot be undone from here.
+4. Then M4 (website flow: site clone, file tools, commit to `staging`, PR to `main`) or the rest of M5 (retries, backups, log rotation, uptime monitor, production-number cutover, staff onboarding).
 Left over from M0 (none block): Google Voice monthly reminder, Meta business verification (waiting on Meta), GITHUB token expiry date in step 7 notes, check STAGING_URL in the droplet .env is not a placeholder.
 ## How to resume
 Start a new Claude Code session in this repo and say: **"continue M1"**. Claude should read this file and `docs/13-roadmap.md`, then pick up at "Next action".
@@ -66,3 +66,4 @@ Legend: `todo` / `in progress` / `waiting` (blocked on an outside party) / `done
 | 2026-12-25 | M2 built locally: users.yaml allowlist, SQLite + migrations + audit, media storage/validation, WhatsAppClient (text split, buttons, media), gateway pipeline with stub handler, docs 02/08/11/13 updated, 43 tests (mutation-checked allowlist, signature, dedupe, sniff). Committed and pushed; not deployed. |
 | 2026-12-25 | M2 deployed to droplet; fixed PUBLIC_BASE_URL placeholder in droplet .env; media link verified. |
 | 2026-12-25 | M3 built locally: Claude agent loop with prompt caching, draft-only tools, approval state machine, executor + Buffer client, buttons/yes/status/cancel-all, docs 04/05/07/11/13. 96 tests; live Claude check OK. Not committed or deployed. |
+| 2026-12-26 | M3 committed (42c2d4f), deployed, verified live from phone: logs show media download, Claude with caching, Buffer upload + 3 drafts, WhatsApp buttons. Drafts-only mode. |
