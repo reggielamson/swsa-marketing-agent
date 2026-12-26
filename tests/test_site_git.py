@@ -162,3 +162,18 @@ def test_dirty_tree_refuses_to_continue(site_settings):
     (Path(site_settings.site_clone_dir) / "index.html").write_text("local edit\n")
     with pytest.raises(SiteError, match="uncommitted"):
         run(repo.sync())
+
+
+def test_reading_a_binary_file_does_not_crash(site_settings, site_origin):
+    site_origin.push("staging", "images/a.jpg", "x")  # placeholder, then overwrite with bytes
+    other = site_origin.root / "bin"
+    git(site_origin.root, "clone", "-q", site_origin.url, str(other))
+    git(other, "checkout", "-q", "staging")
+    (other / "images" / "b.jpg").write_bytes(b"\xff\xd8\xff\xe0\x00\x10JFIF\x80\x81\xfe")
+    git(other, "add", "-A")
+    git(other, "commit", "-q", "-m", "bin")
+    git(other, "push", "-q", "origin", "staging")
+    repo = SiteRepo(site_settings)
+    run(repo.sync())
+    assert isinstance(repo.read("images/b.jpg"), str)  # decoded with replacement, no exception
+    assert "images/b.jpg" in repo.list_files()

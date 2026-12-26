@@ -78,7 +78,14 @@ class SiteRepo:
                 *args,
             ]
             r = subprocess.run(
-                cmd, check=False, cwd=cwd, env=env, capture_output=True, text=True, timeout=120
+                cmd,
+                check=False,
+                cwd=cwd,
+                env=env,
+                capture_output=True,
+                text=True,
+                errors="replace",
+                timeout=120,
             )
         except subprocess.TimeoutExpired as e:
             raise SiteError(f"git {args[0]} timed out") from e
