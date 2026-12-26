@@ -13,6 +13,7 @@ from app.agent import Agent
 from app.buffer import BufferError
 from app.config import Settings, get_settings
 from app.handler import make_handler
+from app.site_git import SiteRepo
 from app.users import User
 from app.whatsapp import MediaTooLarge
 
@@ -303,3 +304,21 @@ def site_settings(settings, site_origin, tmp_path):
     settings.site_clone_dir = str(tmp_path / "clone")
     settings.staging_url = "https://staging.example.org"
     return settings
+
+
+@pytest.fixture
+def site_env(site_settings, wa, users, conn, buffer):
+    """Like agent_env, but the agent also has a SiteRepo (real git, local bare origin)."""
+    site_settings.buffer_save_to_draft = True
+    llm = ScriptedLLM()
+    repo = SiteRepo(site_settings)
+    agent = Agent(site_settings, llm, brand_voice="Be warm.", site=repo)
+    env = SimpleNamespace(llm=llm, agent=agent, repo=repo, handler=make_handler(agent, buffer))
+    main.app.dependency_overrides[get_settings] = lambda: site_settings
+    main.app.dependency_overrides[main.get_users] = lambda: users
+    main.app.dependency_overrides[main.get_wa] = lambda: wa
+    main.app.dependency_overrides[main.get_handler] = lambda: env.handler
+    env.client = TestClient(main.app)
+    yield env
+    main.app.dependency_overrides.clear()
+    assert not llm.exhausted, "the agent called the model more times than the test scripted"

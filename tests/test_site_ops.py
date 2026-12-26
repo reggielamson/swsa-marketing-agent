@@ -199,3 +199,40 @@ def test_same_path_twice_in_one_change_is_rejected(site_settings, repo):
     ]
     with pytest.raises(ProposalError, match="twice"):
         propose_edit(site_settings, repo, edits, "x")
+
+
+def replace(path, *pairs):
+    return {"path": path, "replacements": [{"old": o, "new": n} for o, n in pairs]}
+
+
+def test_replacements_edit_changes_only_the_matched_text(site_settings, repo):
+    p = propose_edit(
+        site_settings, repo, [replace("index.html", ("555-0000", "555-0100"))], "Phone"
+    )
+    f = p["files"][0]
+    assert f["op"] == "modify" and f["content"] == page("index.html", "555-0100")
+    assert p["lines_changed"] == 2 and f["base_sha"] == repo.blob_sha("index.html")
+
+
+def test_several_replacements_apply_in_order(site_settings, repo):
+    p = propose_edit(
+        site_settings,
+        repo,
+        [replace("index.html", ("555-0000", "555-0100"), ("555-0100", "555-0200"))],
+        "Phone",
+    )
+    assert "555-0200" in p["files"][0]["content"]
+
+
+def test_replacement_text_must_be_found_exactly_once(site_settings, repo):
+    with pytest.raises(ProposalError, match="couldn't find"):
+        propose_edit(site_settings, repo, [replace("index.html", ("nope", "x"))], "x")
+    with pytest.raises(ProposalError, match="3 times"):
+        propose_edit(site_settings, repo, [replace("index.html", ("index.html", "x"))], "x")
+    with pytest.raises(ProposalError, match="empty"):
+        propose_edit(site_settings, repo, [replace("index.html", ("", "x"))], "x")
+
+
+def test_replacements_on_a_missing_page_are_refused(site_settings, repo):
+    with pytest.raises(ProposalError, match="doesn't exist"):
+        propose_edit(site_settings, repo, [replace("press/none.html", ("a", "b"))], "x")

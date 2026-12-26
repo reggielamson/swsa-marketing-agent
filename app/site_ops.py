@@ -13,7 +13,7 @@ from typing import TypedDict
 from app.banner import BannerError, clear_banner, has_banner, set_banner
 from app.config import Settings
 from app.images import ImageError, process_image
-from app.site_git import SiteError, SiteRepo
+from app.site_git import SITE_LOCK, SiteError, SiteRepo
 from app.site_guard import GuardError, changed_lines, check_changes, check_path
 
 
@@ -32,6 +32,12 @@ class Proposal(TypedDict):
     lines_changed: int
     banner: str | None  # "set" | "clear" | None
     notes: list[str]
+
+
+async def ensure_synced(repo: SiteRepo) -> None:
+    """Bring the clone up to date (serialised with the executor, which also holds SITE_LOCK)."""
+    async with SITE_LOCK:
+        await repo.sync()
 
 
 def _summary(text: str) -> str:
@@ -74,6 +80,28 @@ def _text_entry(path: str, old: str | None, new: str, base: str | None) -> tuple
     return change, file
 
 
+def _apply_replacements(path: str, text: str, replacements: list[dict]) -> str:
+    """Each `old` must occur exactly once in the text as it stands at that step."""
+    if not replacements:
+        raise ProposalError(f"No replacements were given for '{path}'.")
+    for r in replacements:
+        old, new = r.get("old"), r.get("new")
+        if not isinstance(old, str) or not old:
+            raise ProposalError(f"A replacement for '{path}' had empty text to find.")
+        if not isinstance(new, str):
+            raise ProposalError(f"A replacement for '{path}' had no new text.")
+        n = text.count(old)
+        if n == 0:
+            raise ProposalError(f"I couldn't find that text in '{path}': {old[:60]!r}")
+        if n > 1:
+            raise ProposalError(
+                f"That text appears {n} times in '{path}'. Include more surrounding text so it "
+                "matches exactly once."
+            )
+        text = text.replace(old, new, 1)
+    return text
+
+
 def propose_edit(
     settings: Settings,
     repo: SiteRepo,
@@ -81,8 +109,9 @@ def propose_edit(
     summary: str,
     media: dict[int, Path] | None = None,
 ) -> Proposal:
-    """edits: {"path", "content"} for a page/css (created if it does not exist) or
-    {"path", "media_id"} for an image the user sent."""
+    """edits, one per file: {"path", "content"} (whole new file; created if missing),
+    {"path", "replacements": [{"old", "new"}]} (each `old` must match exactly once), or
+    {"path", "media_id"} (an image the user sent)."""
     if not edits:
         raise ProposalError("There is nothing to change.")
     changes: list[dict] = []
@@ -128,6 +157,15 @@ def propose_edit(
                     "base_sha": base,
                 }
             )
+            continue
+        if "replacements" in e:
+            current = repo.read(path) if base else None
+            if current is None:
+                raise ProposalError(f"'{path}' doesn't exist, so I can't replace text in it.")
+            new = _apply_replacements(path, current, e["replacements"])
+            change, file = _text_entry(path, current, new, base)
+            changes.append(change)
+            files.append(file)
             continue
         new = e.get("content")
         if not isinstance(new, str):

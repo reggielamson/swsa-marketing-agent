@@ -70,10 +70,16 @@ class Settings(BaseSettings):
         "index.html,about.html,brew-ski-fest.html,golf-tournament.html,jumpfest.html,privacy.html"
     )
     site_image_max_width: int = 1600
+    # Read-only reference files the agent may read for design guidance (not editable).
+    site_reference_files: str = "CLAUDE.md,site-profile.md"
 
     @property
     def editable_globs(self) -> list[str]:
         return [g.strip() for g in self.site_editable_paths.split(",") if g.strip()]
+
+    @property
+    def reference_files(self) -> list[str]:
+        return [p.strip() for p in self.site_reference_files.split(",") if p.strip()]
 
     @property
     def banner_pages(self) -> list[str]:
