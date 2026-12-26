@@ -55,6 +55,34 @@ class Settings(BaseSettings):
     backup_dir: str = "/data/backups"
     backup_keep_days: int = 14
 
+    # Website flow (docs/06)
+    github_repo: str = ""  # owner/name of the site repo
+    github_token: str = ""  # fine-grained PAT limited to that repo
+    github_staging_branch: str = "staging"
+    github_main_branch: str = "main"
+    github_committer_name: str = "SWSA Marketing Agent"
+    github_committer_email: str = "swsa-agent@users.noreply.github.com"
+    site_clone_dir: str = "/data/site"
+    site_remote_url: str = ""  # tests only; empty means https://github.com/<github_repo>.git
+    staging_url: str = ""
+    site_editable_paths: str = "*.html,styles.css,press/**,jnc27/**,images/**"
+    site_banner_pages: str = (
+        "index.html,about.html,brew-ski-fest.html,golf-tournament.html,jumpfest.html,privacy.html"
+    )
+    site_image_max_width: int = 1600
+
+    @property
+    def editable_globs(self) -> list[str]:
+        return [g.strip() for g in self.site_editable_paths.split(",") if g.strip()]
+
+    @property
+    def banner_pages(self) -> list[str]:
+        return [p.strip() for p in self.site_banner_pages.split(",") if p.strip()]
+
+    @property
+    def site_enabled(self) -> bool:
+        return bool(self.github_repo and self.github_token)
+
     @property
     def buffer_channels(self) -> dict[str, str]:
         return {

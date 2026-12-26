@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -222,3 +223,83 @@ def agent_env(settings, wa, users, conn, buffer):
     yield env
     main.app.dependency_overrides.clear()
     assert not llm.exhausted, "the agent called the model more times than the test scripted"
+
+
+# ---------------------------------------------------------------- M4 site fixtures
+
+PAGE = (
+    "<!DOCTYPE html>\n<html>\n<head><title>{t}</title></head>\n<body>\n"
+    "<nav><a href='index.html'>Home</a></nav>\n<h1>{t}</h1>\n<p>Phone: 555-0000</p>\n"
+    "<footer>SWSA</footer>\n</body>\n</html>\n"
+)
+SITE_TOKEN = "ghp_FAKETOKENabcdefghijklmnopqrstuvwx1234"
+
+
+def git(cwd, *args, check=True):
+    r = subprocess.run(
+        check=False,
+        args=["git", "-c", "user.name=T", "-c", "user.email=t@example.com", *args],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+    )
+    if check and r.returncode:
+        raise RuntimeError(f"git {args} failed: {r.stderr}")
+    return r.stdout.strip()
+
+
+class SiteOrigin:
+    """A throwaway bare 'origin' with main and staging, seeded like the live site."""
+
+    def __init__(self, root: Path):
+        self.root = root
+        self.url = str(root / "origin.git")
+        git(root, "init", "-q", "--bare", "-b", "main", self.url)
+        self.work = root / "seed"
+        git(root, "clone", "-q", self.url, str(self.work))
+        git(self.work, "checkout", "-q", "-b", "main")
+        for name in ("index.html", "about.html"):
+            (self.work / name).write_text(PAGE.format(t=name))
+        (self.work / "styles.css").write_text("body{margin:0}\n")
+        (self.work / "notes.md").write_text("internal notes\n")
+        (self.work / "marketing-assets").mkdir()
+        (self.work / "marketing-assets" / "x.html").write_text(PAGE.format(t="x"))
+        git(self.work, "add", "-A")
+        git(self.work, "commit", "-q", "-m", "seed")
+        git(self.work, "push", "-q", "origin", "main")
+        git(self.work, "checkout", "-q", "-b", "staging")
+        git(self.work, "push", "-q", "origin", "staging")
+
+    def push(self, branch: str, path: str, content: str) -> str:
+        """Simulate someone else pushing a change to origin/<branch>."""
+        other = self.root / f"other-{abs(hash((branch, path, content)))}"
+        git(self.root, "clone", "-q", self.url, str(other))
+        git(other, "checkout", "-q", branch)
+        target = other / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content)
+        git(other, "add", "-A")
+        git(other, "commit", "-q", "-m", f"other: {path}")
+        git(other, "push", "-q", "origin", branch)
+        return git(other, "rev-parse", "HEAD")
+
+    def head(self, branch: str) -> str:
+        return git(self.root, "--git-dir", self.url, "rev-parse", branch)
+
+    def show(self, branch: str, path: str) -> str:
+        return git(self.root, "--git-dir", self.url, "show", f"{branch}:{path}")
+
+
+@pytest.fixture
+def site_origin(tmp_path):
+    return SiteOrigin(tmp_path)
+
+
+@pytest.fixture
+def site_settings(settings, site_origin, tmp_path):
+    settings.github_repo = "owner/site"
+    settings.github_token = SITE_TOKEN
+    settings.site_remote_url = site_origin.url
+    settings.site_clone_dir = str(tmp_path / "clone")
+    settings.staging_url = "https://staging.example.org"
+    return settings
