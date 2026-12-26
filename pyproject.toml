@@ -9,6 +9,7 @@ dependencies = [
     "pydantic-settings>=2.4",
     "pyyaml>=6",
     "anthropic>=2",
+    "pillow>=10",
     # fastapi 0.165 calls get_logger positionally; opentelemetry-api 1.46 made args keyword-only
     "opentelemetry-api<1.46",
 ]
