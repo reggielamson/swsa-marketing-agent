@@ -102,6 +102,7 @@ def test_safe_slug_handles_unicode_spaces_and_traversal():
     assert len(safe_slug("a" * 200)) == 60
 
 
+@pytest.mark.filterwarnings("ignore::PIL.Image.DecompressionBombWarning")
 def test_image_between_our_cap_and_pillows_error_threshold_is_rejected(tmp_path):
     src = tmp_path / "big.png"
     Image.new("1", (10000, 10000), 1).save(src, "PNG")  # 100 megapixels: Pillow only warns here
