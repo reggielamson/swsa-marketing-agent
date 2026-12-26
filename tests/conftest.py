@@ -307,13 +307,19 @@ def site_settings(settings, site_origin, tmp_path):
 
 
 @pytest.fixture
-def site_env(site_settings, wa, users, conn, buffer):
+def site_env(site_settings, wa, users, conn, buffer, github):
     """Like agent_env, but the agent also has a SiteRepo (real git, local bare origin)."""
     site_settings.buffer_save_to_draft = True
     llm = ScriptedLLM()
     repo = SiteRepo(site_settings)
     agent = Agent(site_settings, llm, brand_voice="Be warm.", site=repo)
-    env = SimpleNamespace(llm=llm, agent=agent, repo=repo, handler=make_handler(agent, buffer))
+    env = SimpleNamespace(
+        llm=llm,
+        agent=agent,
+        repo=repo,
+        github=github,
+        handler=make_handler(agent, buffer, site=repo, github=github),
+    )
     main.app.dependency_overrides[get_settings] = lambda: site_settings
     main.app.dependency_overrides[main.get_users] = lambda: users
     main.app.dependency_overrides[main.get_wa] = lambda: wa

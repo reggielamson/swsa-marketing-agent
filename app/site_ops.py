@@ -7,6 +7,8 @@ applies a payload (after an Approve tap), and it calls `recheck` first.
 
 import difflib
 import secrets
+import shutil
+import time
 from pathlib import Path
 from typing import TypedDict
 
@@ -32,6 +34,24 @@ class Proposal(TypedDict):
     lines_changed: int
     banner: str | None  # "set" | "clear" | None
     notes: list[str]
+
+
+def proposals_dir(settings: Settings) -> Path:
+    return Path(settings.media_dir) / "site-proposals"
+
+
+def cleanup_proposals(settings: Settings, max_age_hours: float) -> int:
+    """Delete processed-image scratch folders older than `max_age_hours`. Returns how many."""
+    base = proposals_dir(settings)
+    if not base.is_dir():
+        return 0
+    cutoff = time.time() - max_age_hours * 3600
+    removed = 0
+    for d in base.iterdir():
+        if d.is_dir() and d.stat().st_mtime < cutoff:
+            shutil.rmtree(d, ignore_errors=True)
+            removed += 1
+    return removed
 
 
 async def ensure_synced(repo: SiteRepo) -> None:
@@ -129,7 +149,7 @@ def propose_edit(
                 raise ProposalError(
                     f"I can't find that media file (id {e['media_id']}). Please send it again."
                 )
-            dest = Path(settings.media_dir) / "site-proposals" / secrets.token_hex(8)
+            dest = proposals_dir(settings) / secrets.token_hex(8)
             img = process_image(Path(src), dest, settings.site_image_max_width, Path(path).stem)
             want = ".jpg" if Path(path).suffix.lower() == ".jpeg" else Path(path).suffix.lower()
             if img.ext != want:

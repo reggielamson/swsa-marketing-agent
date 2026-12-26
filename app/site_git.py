@@ -12,14 +12,48 @@ import os
 import stat
 import subprocess
 import tempfile
+import weakref
 from pathlib import Path
 
 from app.config import Settings
 
 log = logging.getLogger("agent.site")
 
-# One working clone, so one site operation at a time (docs: global lock).
-SITE_LOCK = asyncio.Lock()
+
+class _PerLoopLock:
+    """An asyncio lock per running event loop.
+
+    Production has one loop, so this is one lock: one working clone, one site operation at a time.
+    Tests run many short event loops in one process, and a plain asyncio.Lock binds to the first
+    loop that contends it.
+    """
+
+    def __init__(self) -> None:
+        self._locks: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
+            weakref.WeakKeyDictionary()
+        )
+
+    def _lock(self) -> asyncio.Lock:
+        loop = asyncio.get_running_loop()
+        lock = self._locks.get(loop)
+        if lock is None:
+            lock = self._locks[loop] = asyncio.Lock()
+        return lock
+
+    async def acquire(self) -> None:
+        await self._lock().acquire()
+
+    def release(self) -> None:
+        self._lock().release()
+
+    async def __aenter__(self) -> None:
+        await self.acquire()
+
+    async def __aexit__(self, *exc) -> None:
+        self.release()
+
+
+SITE_LOCK = _PerLoopLock()
 
 
 class SiteError(Exception):

@@ -177,3 +177,24 @@ def test_reading_a_binary_file_does_not_crash(site_settings, site_origin):
     run(repo.sync())
     assert isinstance(repo.read("images/b.jpg"), str)  # decoded with replacement, no exception
     assert "images/b.jpg" in repo.list_files()
+
+
+def test_token_never_appears_in_log_output(site_settings, caplog, monkeypatch):
+    """git can echo the remote URL or credentials in stderr; the scrubber must catch it."""
+    import subprocess
+
+    real = subprocess.run
+
+    def leaky(cmd, **kw):
+        r = real(cmd, **kw)
+        if cmd[7:9] == ["fetch", "-q"] or "fetch" in cmd:
+            r = subprocess.CompletedProcess(cmd, 1, "", f"fatal: bad credentials {SITE_TOKEN}")
+        return r
+
+    repo = SiteRepo(site_settings)
+    run(repo.sync())  # a healthy first sync
+    monkeypatch.setattr("app.site_git.subprocess.run", leaky)
+    with caplog.at_level("DEBUG"), pytest.raises(SiteError) as e:
+        run(repo.sync())
+    assert SITE_TOKEN not in caplog.text and SITE_TOKEN not in str(e.value)
+    assert "***" in caplog.text

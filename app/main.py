@@ -7,11 +7,13 @@ from pathlib import Path
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Query, Request, Response
 
-from app import actions, db, gateway, users, whatsapp
+from app import actions, db, gateway, site_ops, users, whatsapp
 from app.agent import Agent, AnthropicLLM
 from app.buffer import BufferClient
 from app.config import Settings, get_settings
+from app.github import GitHubClient
 from app.handler import make_handler
+from app.site_git import SiteRepo
 
 log = logging.getLogger("agent")
 
@@ -29,6 +31,13 @@ def get_wa(settings: Settings = Depends(get_settings)) -> whatsapp.WhatsAppClien
     return whatsapp.WhatsAppClient(settings)
 
 
+def build_site_services(settings: Settings):
+    """(SiteRepo, GitHubClient) when website changes are configured, else (None, None)."""
+    if not settings.site_enabled:
+        return None, None
+    return SiteRepo(settings), GitHubClient(settings)
+
+
 @lru_cache
 def _build_handler():
     """The real handler (agent + Buffer), or the M2 echo stub if no Anthropic key is set."""
@@ -44,10 +53,17 @@ def _build_handler():
         log.warning("brand voice file not found: %s", path)
     if not settings.buffer_api_key:
         log.warning("BUFFER_API_KEY is not set: approvals will fail")
-    agent = Agent(settings, AnthropicLLM(settings), voice)
+    site, github = build_site_services(settings)
+    if site:
+        log.info(
+            "site enabled: repo=%s staging=%s", settings.github_repo, settings.github_staging_branch
+        )
+    else:
+        log.warning("GITHUB_REPO/GITHUB_TOKEN not set: website changes are disabled")
+    agent = Agent(settings, AnthropicLLM(settings), voice, site=site)
     mode = "DRAFTS only" if settings.buffer_save_to_draft else "LIVE posting"
     log.info("agent enabled: model=%s, Buffer mode=%s", settings.claude_model, mode)
-    return make_handler(agent, BufferClient(settings))
+    return make_handler(agent, BufferClient(settings), site=site, github=github)
 
 
 def get_handler():
@@ -60,6 +76,9 @@ async def _cleanup_loop(settings: Settings) -> None:
             with closing(db.connect(settings.database_path)) as conn:
                 expired = actions.expire_stale(conn)
                 result = db.cleanup(conn, settings.message_retention_days)
+                result["site_proposals_deleted"] = site_ops.cleanup_proposals(
+                    settings, max_age_hours=settings.approval_ttl_hours * 2
+                )
             log.info("maintenance: expired=%s %s", expired, result)
         except Exception:
             log.exception("maintenance failed")
