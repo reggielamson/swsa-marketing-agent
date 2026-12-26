@@ -37,7 +37,7 @@ flowchart LR
 6. On Approve, the executor runs the action and reports the result. On Edit, the conversation returns to DRAFTING. On Cancel, the action is closed.
 
 ## Tech stack
-Python 3.12, FastAPI + uvicorn, Anthropic SDK, httpx, PyGithub and `git` CLI, SQLite (WAL mode), Pydantic settings, Docker Compose, Caddy.
+Python 3.12, FastAPI + uvicorn, Anthropic SDK, httpx (GitHub REST), the `git` CLI, Pillow, SQLite (WAL mode), Pydantic settings, Docker Compose, Caddy.
 
 ## Single instance
 Run exactly one app instance. The queue is in-process and the SQLite file is local; scale is not a requirement.

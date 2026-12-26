@@ -52,17 +52,28 @@ Bot: Draft ... Channels: Instagram, Facebook   [Approve] [Edit] [Cancel]
 
 ## Example: website update
 ```
-Sam: change the office phone number on the contact page to 555-0100
-Bot: Changes to contact.html (1 line):
-     - Phone: 555-0000
-     + Phone: 555-0100
-     Push to staging?  [Approve] [Edit] [Cancel]
+Sam (editor): change the office phone number on the contact page to 555-0100
+Bot: Website change: Update phone number
+
+     contact.html (+1 -1)
+     - <p>Phone: 555-0000</p>
+     + <p>Phone: 555-0100</p>
+     Push this to the staging site for review?  [Approve] [Edit] [Cancel]
 Sam: [Approve]
 Bot: Pushed to staging: https://staging.example.com/contact.html
-     Reply "publish" when you're happy and an admin can open the PR.
+     The staging site can take a minute to update.
+     When it looks right, say "publish" and an admin can open the pull request to main.
 Sam: publish
-Bot: Open PR staging -> main?  [Approve] [Edit] [Cancel]   (admin only)
+Bot: Only an admin can open the pull request to main. Please ask an admin to message me to publish it.
+Admin: publish
+Bot: Open a pull request from staging to main with these changes:
+     - Update phone number
+     Open the pull request to main?  [Approve] [Edit] [Cancel]   (admin only)
+Admin: [Approve]
+Bot: Opened the pull request from staging to main: <url>
+     A person still needs to review and merge it on GitHub.
 ```
+Banner: "Saturday's jumping is cancelled, too warm" -> `set_banner` -> a diff per page -> Approve -> staging. "Take the banner down" -> `clear_banner`. A typed "yes" approves a lone waiting site change just like a post; "publish" is not an approval, it goes to the model.
 
 ## Intent handling
 The agent decides intent from the message: social post, website change, status question ("what's pending?"), or chat/help. Unclear requests get one clarifying question. Commands `status` and `cancel all` are handled before the model.

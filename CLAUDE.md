@@ -5,7 +5,7 @@
 Conventions for working in this repo. Specs live in `docs/`; read the relevant doc before changing code, and update the doc in the same change if behavior changes.
 
 ## Stack
-Python 3.12, FastAPI, Anthropic Python SDK, httpx, PyGithub + local git clone, SQLite, Pydantic settings, pytest. Docker Compose with Caddy in production.
+Python 3.12, FastAPI, Anthropic Python SDK, httpx (GitHub REST), the git CLI for the local site clone, Pillow, SQLite, Pydantic settings, pytest. Docker Compose with Caddy in production.
 
 ## Rules
 - **Nothing outward-facing runs without approval.** Posting to Buffer, pushing to `staging`, and opening PRs only happen from the executor after the user taps Approve. The model never calls those tools directly (see `docs/04-claude-agent.md`).

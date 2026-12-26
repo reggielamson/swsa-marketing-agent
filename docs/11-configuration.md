@@ -32,6 +32,7 @@ All settings load from environment variables via Pydantic settings. `.env.exampl
 | `SITE_EDITABLE_PATHS` | no | Comma-separated globs the agent may edit. Default `*.html,styles.css,press/**,jnc27/**,images/**`. Blocked regardless: `.git`, `.github`, `.claude`, `.env*`, `*.md`, `*.xlsx`, keys, `.htaccess`, `marketing-assets/` |
 | `SITE_BANNER_PAGES` | no | Pages that get the banner. Default: the six live root pages |
 | `SITE_IMAGE_MAX_WIDTH` | no | Default `1600`. Photos for the site are downscaled to this width and stripped of metadata |
+| `SITE_REFERENCE_FILES` | no | Default `CLAUDE.md,site-profile.md`. Read-only design notes the agent may read when building new pages |
 | `GITHUB_REPO` | yes | `owner/repo` |
 | `GITHUB_TOKEN` | yes | Fine-grained PAT |
 | `GITHUB_STAGING_BRANCH` | no | Default `staging` |

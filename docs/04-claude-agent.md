@@ -12,7 +12,15 @@ Built in `app/agent.py` (loop and draft tools), `app/handler.py` (buttons, comma
 - **Extra tools:** `get_pending` (read-only) and `cancel_action` (draft-only). `request_approval(action_id)` takes the id returned by `draft_social_post`, not a `kind`.
 - **Revising:** calling `draft_social_post` while a draft is open revises it in place and returns it to DRAFTING; `start_new=true` cancels the open one first.
 - **Code-enforced rules** (not just prompt): channel routing by media kind, Facebook-only needs `text_only_ok`, caption limits per channel, media must belong to the sender, and the agent module imports neither Buffer nor the executor (tested).
-- **Not yet built:** scheduling ("post at 9am"), per-user daily caps and cost caps (M5), website tools (M4).
+- **Not yet built:** scheduling ("post at 9am").
+
+## Implementation notes (M4, website tools)
+The tools below exist only when `GITHUB_REPO` and `GITHUB_TOKEN` are set; otherwise they are not offered and the prompt says website changes are unavailable. All of them are read or propose only. `app/agent.py` still never imports `buffer`, `executor`, `site_git` or `github`, and never names `apply_and_push` (tested).
+- `list_site_files(prefix?)`, `read_site_file(path)`, `search_site(query)`: only editable files plus the design notes in `SITE_REFERENCE_FILES`; results are wrapped as `untrusted_site_content`.
+- `propose_site_edit(summary, edits[])`: each edit is `{path, replacements:[{old,new}]}` (each `old` must match exactly once), `{path, content}` (whole file, for new pages) or `{path, media_id}` (a photo the sender sent). Creates or revises the user's single open `site_commit` action.
+- `set_banner(text, link?)`, `clear_banner()`: deterministic (see docs/06).
+- `request_approval(action_id)` previews a `social_post` or `site_commit` (a trimmed diff, then buttons); `request_approval(kind="site_pr")` is for admins only and works only when there are DONE `site_commit` actions not yet covered by a DONE `site_pr`. The payload is `{commit_action_ids, summary}`.
+- `SiteRepo` lives on the `Agent`, not in `ToolContext`; the first site tool in a run syncs the clone under the global site lock.
 
 ## Loop
 1. Build messages: system prompt + last N turns for this user + the new message (with media URLs noted as text).
