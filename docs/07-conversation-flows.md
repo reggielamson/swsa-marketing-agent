@@ -22,6 +22,13 @@ Only one open action per user per kind is allowed; a new request asks whether to
 
 Approval of `site_pr` requires role `admin`.
 
+Implemented behavior (M3):
+- Typed approvals: `yes`, `y`, `approve`, `go`, `post it`, `send it`, `looks good`, `do it` approve only when exactly one action is awaiting approval; with several the bot asks you to tap the button; with none the text goes to the model.
+- `status` and `cancel all` are answered without calling the model.
+- Tapping **Edit** moves the draft back to DRAFTING and asks what to change; the next message goes to the model, which revises the same draft.
+- Only the owner (or an admin) can tap a draft's buttons. A tap on anything not currently awaiting approval, including after the 24 h expiry, gets "That draft is no longer active".
+- Messages from one user are processed one at a time.
+
 ## Example: social post with video
 ```
 Sam: new video for the spring camp, post it. "Registration opens Monday!"

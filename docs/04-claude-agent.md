@@ -3,6 +3,17 @@
 ## Model
 Default `claude-sonnet-5-5`, set by `CLAUDE_MODEL`. Use the Anthropic Python SDK with a **manual tool-use loop** so the app controls which tools run.
 
+## Implementation notes (M3)
+Built in `app/agent.py` (loop and draft tools), `app/handler.py` (buttons, commands, per-user lock), `app/executor.py` (the only code that calls Buffer), `app/actions.py` (state machine), `app/buffer.py`, `app/channels.py`. Where it differs from the original spec below:
+- **Model settings:** `claude-sonnet-5-5`, thinking left at the model default (adaptive), `output_config.effort` from `CLAUDE_EFFORT` (default `medium`), `tool_choice` left at `auto` (forced tool use is rejected on this model), no `temperature`/`top_p`/`top_k`. Rules and brand voice are one cached system block; the sender's name and role follow it, uncached.
+- **Refusals:** the request opts into the API's server-side refusal fallback (`CLAUDE_REFUSAL_FALLBACK`); a final `refusal` stop gets a polite reply.
+- **History:** rebuilt from the `messages` table each turn as plain text (media shown as `[Sent a video, media_id=N]`). Thinking and tool blocks from earlier turns are never replayed, which keeps clear of the API's history-editing check on thinking blocks. Inside one turn the assistant content is passed back unchanged. No rolling summary yet: history is just the last `HISTORY_MESSAGES` messages.
+- **One media item per post.** `draft_social_post` takes a single `media_id` (spec said `media_ids[]`); carousels are deferred.
+- **Extra tools:** `get_pending` (read-only) and `cancel_action` (draft-only). `request_approval(action_id)` takes the id returned by `draft_social_post`, not a `kind`.
+- **Revising:** calling `draft_social_post` while a draft is open revises it in place and returns it to DRAFTING; `start_new=true` cancels the open one first.
+- **Code-enforced rules** (not just prompt): channel routing by media kind, Facebook-only needs `text_only_ok`, caption limits per channel, media must belong to the sender, and the agent module imports neither Buffer nor the executor (tested).
+- **Not yet built:** scheduling ("post at 9am"), per-user daily caps and cost caps (M5), website tools (M4).
+
 ## Loop
 1. Build messages: system prompt + last N turns for this user + the new message (with media URLs noted as text).
 2. Call Messages API with the tool list.

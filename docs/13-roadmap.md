@@ -27,10 +27,10 @@
 **Done when:** an allowlisted user's text and video are stored, strangers are ignored, and tests in 12 pass.
 
 ## M3 - Agent and social flow
-- [ ] Agent loop, brand voice, prompt caching
-- [ ] `draft_social_post`, `request_approval`, state machine
-- [ ] Executor posting to Buffer with channel routing
-- [ ] Edit and cancel flows
+- [x] Agent loop, brand voice, prompt caching
+- [x] `draft_social_post`, `request_approval`, state machine
+- [x] Executor posting to Buffer with channel routing
+- [x] Edit and cancel flows
 
 **Done when:** from WhatsApp, a video post goes to IG, FB, and TikTok after Approve, and an image post goes to IG and FB only.
 

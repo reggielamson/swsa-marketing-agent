@@ -7,8 +7,11 @@ from pathlib import Path
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Query, Request, Response
 
-from app import db, gateway, users, whatsapp
+from app import actions, db, gateway, users, whatsapp
+from app.agent import Agent, AnthropicLLM
+from app.buffer import BufferClient
 from app.config import Settings, get_settings
+from app.handler import make_handler
 
 log = logging.getLogger("agent")
 
@@ -26,15 +29,41 @@ def get_wa(settings: Settings = Depends(get_settings)) -> whatsapp.WhatsAppClien
     return whatsapp.WhatsAppClient(settings)
 
 
+@lru_cache
+def _build_handler():
+    """The real handler (agent + Buffer), or the M2 echo stub if no Anthropic key is set."""
+    settings = get_settings()
+    if not settings.anthropic_api_key:
+        log.warning("ANTHROPIC_API_KEY is not set: running the echo stub, no agent")
+        return gateway.stub_handler
+    voice = ""
+    path = Path(settings.brand_voice_file)
+    if path.is_file():
+        voice = path.read_text()
+    else:
+        log.warning("brand voice file not found: %s", path)
+    if not settings.buffer_api_key:
+        log.warning("BUFFER_API_KEY is not set: approvals will fail")
+    agent = Agent(settings, AnthropicLLM(settings), voice)
+    mode = "DRAFTS only" if settings.buffer_save_to_draft else "LIVE posting"
+    log.info("agent enabled: model=%s, Buffer mode=%s", settings.claude_model, mode)
+    return make_handler(agent, BufferClient(settings))
+
+
+def get_handler():
+    return _build_handler()
+
+
 async def _cleanup_loop(settings: Settings) -> None:
     while True:
         try:
             with closing(db.connect(settings.database_path)) as conn:
+                expired = actions.expire_stale(conn)
                 result = db.cleanup(conn, settings.message_retention_days)
-            log.info("cleanup: %s", result)
+            log.info("maintenance: expired=%s %s", expired, result)
         except Exception:
-            log.exception("cleanup failed")
-        await asyncio.sleep(24 * 3600)
+            log.exception("maintenance failed")
+        await asyncio.sleep(3600)
 
 
 @asynccontextmanager
@@ -44,6 +73,7 @@ async def lifespan(_: FastAPI):
     db.init(settings.database_path)
     Path(settings.media_dir).mkdir(parents=True, exist_ok=True)
     _load_users(settings.users_file)  # fail fast on a missing/invalid allowlist
+    _build_handler()  # log agent/Buffer mode at startup
     task = asyncio.create_task(_cleanup_loop(settings))
     yield
     task.cancel()
@@ -76,6 +106,7 @@ async def receive(
     settings: Settings = Depends(get_settings),
     allowed: dict[str, users.User] = Depends(get_users),
     wa=Depends(get_wa),
+    handler=Depends(get_handler),
 ) -> Response:
     body = await request.body()
     if not whatsapp.verify_signature(
@@ -94,5 +125,5 @@ async def receive(
                 if status.get("status") == "failed":
                     log.warning("delivery failed id=%s", status.get("id"))
             for msg in value.get("messages", []):
-                background.add_task(gateway.handle_message, settings, wa, allowed, msg)
+                background.add_task(gateway.handle_message, settings, wa, allowed, msg, handler)
     return Response(status_code=200)

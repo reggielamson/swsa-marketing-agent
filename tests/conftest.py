@@ -2,12 +2,16 @@ import hashlib
 import hmac
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import db, main
+from app import db, gateway, main
+from app.agent import Agent
+from app.buffer import BufferError
 from app.config import Settings, get_settings
+from app.handler import make_handler
 from app.users import User
 from app.whatsapp import MediaTooLarge
 
@@ -90,6 +94,8 @@ def client(settings, wa, users, conn):
     main.app.dependency_overrides[get_settings] = lambda: settings
     main.app.dependency_overrides[main.get_users] = lambda: users
     main.app.dependency_overrides[main.get_wa] = lambda: wa
+    # Never build the real agent in tests (a developer's .env may hold real keys).
+    main.app.dependency_overrides[main.get_handler] = lambda: gateway.stub_handler
     yield TestClient(main.app)
     main.app.dependency_overrides.clear()
 
@@ -129,3 +135,90 @@ def signed_post(client, body: bytes, sign=True):
     return client.post(
         "/webhook", content=body, headers={"X-Hub-Signature-256": sig if sign else "sha256=bad"}
     )
+
+
+# ---------------------------------------------------------------- M3 fakes
+
+
+class FakeBuffer:
+    """Stands in for BufferClient. Records every call; can fail chosen channels."""
+
+    def __init__(self):
+        self.uploads: list[str] = []
+        self.posts: list[dict] = []
+        self.fail_channels: set[str] = set()
+        self.fail_upload = False
+
+    async def upload_file(self, path):
+        if self.fail_upload:
+            raise BufferError("upload exploded")
+        self.uploads.append(Path(path).name)
+        return "asset-1"
+
+    async def create_post(self, *, channel, text, asset_id, media_kind, draft):
+        if channel in self.fail_channels:
+            raise BufferError(f"{channel} rejected the post")
+        self.posts.append(
+            {
+                "channel": channel,
+                "text": text,
+                "asset_id": asset_id,
+                "kind": media_kind,
+                "draft": draft,
+            }
+        )
+        return f"post-{channel}"
+
+
+def tool_use(name, input_, id_="tu_1"):
+    return SimpleNamespace(type="tool_use", id=id_, name=name, input=input_)
+
+
+def text_block(text):
+    return SimpleNamespace(type="text", text=text)
+
+
+def llm_response(*blocks, stop_reason=None):
+    if stop_reason is None:
+        stop_reason = "tool_use" if any(b.type == "tool_use" for b in blocks) else "end_turn"
+    return SimpleNamespace(stop_reason=stop_reason, content=list(blocks), usage=None)
+
+
+class ScriptedLLM:
+    """Returns canned responses in order and records every request."""
+
+    def __init__(self, *responses):
+        self.responses = list(responses)
+        self.calls: list[dict] = []
+        self.exhausted = False
+
+    async def create(self, *, system, tools, messages):
+        self.calls.append(
+            {"system": system, "tools": tools, "messages": [dict(m) for m in messages]}
+        )
+        if not self.responses:
+            self.exhausted = True  # the handler swallows errors, so the fixture checks this flag
+            raise AssertionError("ScriptedLLM ran out of responses")
+        return self.responses.pop(0)
+
+
+@pytest.fixture
+def buffer():
+    return FakeBuffer()
+
+
+@pytest.fixture
+def agent_env(settings, wa, users, conn, buffer):
+    """A real Agent+handler wired to fakes. Set env.llm.responses before sending messages."""
+    settings.buffer_save_to_draft = True
+    llm = ScriptedLLM()
+    agent = Agent(settings, llm, brand_voice="Be warm. Always use #SWSA.")
+    env = SimpleNamespace(llm=llm, agent=agent, handler=make_handler(agent, buffer))
+    main.app.dependency_overrides[get_settings] = lambda: settings
+    main.app.dependency_overrides[main.get_users] = lambda: users
+    main.app.dependency_overrides[main.get_wa] = lambda: wa
+    main.app.dependency_overrides[main.get_handler] = lambda: env.handler
+    env.client = TestClient(main.app)
+    yield env
+    main.app.dependency_overrides.clear()
+    assert not llm.exhausted, "the agent called the model more times than the test scripted"

@@ -12,11 +12,18 @@ All settings load from environment variables via Pydantic settings. `.env.exampl
 | `WHATSAPP_GRAPH_VERSION` | no | Graph API version, default `v21.0` |
 | `ANTHROPIC_API_KEY` | yes | Claude API key |
 | `CLAUDE_MODEL` | no | Default `claude-sonnet-5-5` |
+| `CLAUDE_EFFORT` | no | Default `medium`. `low`/`medium`/`high`/`xhigh`/`max`; trades thoroughness for token cost |
+| `CLAUDE_MAX_TOKENS` | no | Default `8000` per model call (thinking counts toward it) |
+| `CLAUDE_MAX_ITERATIONS` | no | Default `8`. Tool-loop cap per inbound message |
+| `CLAUDE_REFUSAL_FALLBACK` | no | Default `true`. Sends the API's server-side `fallbacks: "default"` so a safety refusal is retried on a fallback model; set `false` to use the plain endpoint |
+| `HISTORY_MESSAGES` | no | Default `20`. Recent text/media messages replayed to the model |
 | `BUFFER_API_KEY` | yes | Buffer API key |
 | `BUFFER_ORGANIZATION_ID` | yes | Buffer organization id (used for media uploads) |
 | `BUFFER_CHANNEL_INSTAGRAM` | yes | Buffer channel id |
 | `BUFFER_CHANNEL_FACEBOOK` | yes | Buffer channel id |
 | `BUFFER_CHANNEL_TIKTOK` | yes | Buffer channel id |
+| `BUFFER_SAVE_TO_DRAFT` | no | Default **`true`**. While true, tapping Approve saves Buffer **drafts** and nothing is published. Set `false` only when you are ready for real posting |
+| `APPROVAL_TTL_HOURS` | no | Default `24`. Open drafts older than this are cancelled; a late Approve tap is refused |
 | `GITHUB_REPO` | yes | `owner/repo` |
 | `GITHUB_TOKEN` | yes | Fine-grained PAT |
 | `GITHUB_STAGING_BRANCH` | no | Default `staging` |

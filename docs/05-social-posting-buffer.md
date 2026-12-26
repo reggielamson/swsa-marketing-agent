@@ -45,6 +45,10 @@ Per-network `metadata` that worked for a video: Instagram `{ instagram: { type: 
 
 The spike script is `scripts/buffer_spike.py`.
 
+### In the app (M3)
+`app/buffer.py` sends the mutation with GraphQL **variables** (the caption is never spliced into the query string), uploads the file once and reuses the asset id for every channel, and retries network errors, 429 and 5xx up to 3 times with backoff. Approved posts use `mode: shareNow` when `BUFFER_SAVE_TO_DRAFT=false`, otherwise `saveToDraft` drafts. The executor reports each channel's result separately, so a TikTok failure does not hide an Instagram success.
+Unverified against the live API: the variables form of the mutation, and TikTok with no `metadata` (the spike sent `title`/`isAiGenerated`; the docs say a title only applies to photo posts).
+
 ## Per-network notes
 - **Instagram:** media required; video becomes a Reel. First-comment support may not persist (open Buffer roadmap item) - put hashtags in the caption.
 - **Facebook:** text-only allowed.
